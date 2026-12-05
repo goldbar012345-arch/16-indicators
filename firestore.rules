@@ -17,6 +17,19 @@ service cloud.firestore {
         && request.resource.data.ts == request.time;
       allow update, delete: if false;
     }
+    // 通報: 誰も読めない（運営者がFirebaseの画面で確認）。同じ人が同じ書き込みを通報できるのは1回
+    match /reports/{id} {
+      allow read, update, delete: if false;
+      allow create: if request.auth != null
+        && id == request.resource.data.code + '_' + request.resource.data.post + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['code', 'post', 'author', 'name', 'text', 'reason', 'by', 'ts'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 30
+        && request.resource.data.text is string && request.resource.data.text.size() <= 500
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20
+        && exists(/databases/$(database)/documents/boards/$(request.resource.data.code)/posts/$(request.resource.data.post))
+        && request.resource.data.ts == request.time;
+    }
     // 各ユーザーのニックネームとブロック一覧。本人だけが読み書きできる
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
