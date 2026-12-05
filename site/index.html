@@ -19,6 +19,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.thbox{margin-top:.6rem;padding:.7rem .8rem;border-radius:12px;background:rgba(255,255,255,.05)}
+.thbox h4{margin:0 0 .2rem}.thr{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .8rem;padding:.35rem 0;border-top:1px solid rgba(255,255,255,.08)}
+.thr>b{flex-basis:100%}.thr>span{display:flex;flex-wrap:wrap;gap:.3rem .9rem}.thr label{display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap}
+.thi{width:5.4em;-moz-appearance:textfield;padding:.25rem .4rem;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;font:inherit;text-align:right}
+.thi::-webkit-inner-spin-button,.thi::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.thi.chg{border-color:#f5c542;color:#ffd970}.chgm{color:#ffd970;font-weight:normal;margin-left:.3em}
+.thrst{margin-top:.6rem;padding:.4rem .9rem;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:inherit;font:inherit;cursor:pointer}
+.thrst:disabled{opacity:.4;cursor:default}
 </style>
 </head>
 <body>
@@ -383,14 +391,42 @@ const T16 = (() => {
 
   const NAMES = ["移動平均線", "ボリンジャーバンド", "一目均衡表", "DMI", "パラボリック", "フラクタル", "エンベロープ", "フィボナッチ",
     "RSI", "RCI", "CCI", "MACD", "ストキャスティクス", "サイコロジカルライン", "ウィリアムズ%R", "モメンタム"];
-  const RULES = [
-    ["5/25/75日", "「5日線>25日線」「25日線>75日線」「終値>25日線」を+1/−1で数え、+2以上=買い、−2以下=売り"],
-    ["20日・±2σ", "%B が1以上=売り（過熱）、0以下=買い（売られ過ぎ）"], ["9/26/52", "三役好転=買い、三役逆転=売り"],
-    ["14日", "ADXが20以上かつ上昇中で、+DI>−DI=買い、−DI>+DI=売り"], ["AF 0.02〜0.2", "上昇トレンド中=買い、下降トレンド中=売り"],
-    ["5本", "終値が直近の上フラクタルを上抜け=買い、下フラクタルを下抜け=売り"], ["25日線±3/5/10%", "25日線から+5%以上=売り、−5%以下=買い"],
-    ["直近40日", "高値→安値の戻り率61.8%以上=買い、23.6%以下=売り"], ["14日", "70以上=売り、30以下=買い"], ["9/26/52日", "9日RCIが+80以上=売り、−80以下=買い"],
-    ["20日", "+100以上=売り、−100以下=買い"], ["12/26/9", "MACD>シグナル=買い、<シグナル=売り"], ["14/3/3", "%Dが80以上で%D<Slow%D=売り、20以下で%D>Slow%D=買い"],
-    ["12日", "75%以上=売り、25%以下=買い"], ["14日", "−20以上（または直近2日で下抜け）=売り、−80以下（または上抜け）=買い"], ["10日", "プラス=買い、マイナス=売り"]];
+  const DEF = { ma: 2, bbS: 1, bbB: 0, adx: 20, envS: 5, envB: -5, fibB: 61.8, fibS: 23.6, rsiS: 70, rsiB: 30, rciS: 80, rciB: -80,
+    cciS: 100, cciB: -100, stS: 80, stB: 20, psyS: 75, psyB: 25, wrS: -20, wrB: -80, ov: 4 };
+  let TH = { ...DEF };
+  try { const o = JSON.parse(localStorage.getItem("t16th") || "{}"); for (const k in DEF) if (isFinite(o[k]) && o[k] !== null && o[k] !== "") TH[k] = +o[k]; } catch (e) {}
+  function setTH(o) {
+    TH = { ...DEF }; for (const k in DEF) if (o && isFinite(o[k]) && o[k] !== null && o[k] !== "") TH[k] = +o[k];
+    try { const d = {}; for (const k in DEF) if (TH[k] !== DEF[k]) d[k] = TH[k]; Object.keys(d).length ? localStorage.setItem("t16th", JSON.stringify(d)) : localStorage.removeItem("t16th"); } catch (e) {}
+  }
+  const sgn = v => v > 0 ? "+" + v : v < 0 ? "−" + (-v) : "0";
+  window.T16DYN = window.T16DYN || {};
+  function rules() {
+    const t = TH, o = t.ov;
+    const R = [
+      ["5/25/75日", `「5日線>25日線」「25日線>75日線」「終値>25日線」を+1/−1で数え、+${t.ma}以上=買い、−${t.ma}以下=売り`, `Counts 5MA>25MA, 25MA>75MA and close>25MA as +1/−1: +${t.ma} or more = Buy, −${t.ma} or less = Sell`],
+      ["20日・±2σ", `%B が${t.bbS}以上=売り（過熱）、${t.bbB}以下=買い（売られ過ぎ）`, `%B of ${t.bbS} or more = Sell (overbought), ${t.bbB} or less = Buy (oversold)`],
+      ["9/26/52", "三役好転=買い、三役逆転=売り"],
+      ["14日", `ADXが${t.adx}以上かつ上昇中で、+DI>−DI=買い、−DI>+DI=売り`, `ADX ${t.adx}+ and rising: +DI>−DI = Buy, −DI>+DI = Sell`],
+      ["AF 0.02〜0.2", "上昇トレンド中=買い、下降トレンド中=売り"],
+      ["5本", "終値が直近の上フラクタルを上抜け=買い、下フラクタルを下抜け=売り"],
+      ["25日線±3/5/10%", `25日線から${sgn(t.envS)}%以上=売り、${sgn(t.envB)}%以下=買い`, `${sgn(t.envS)}% or more from the 25-day MA = Sell, ${sgn(t.envB)}% or less = Buy`],
+      ["直近40日", `高値→安値の戻り率${t.fibB}%以上=買い、${t.fibS}%以下=売り`, `Retracement from high to low of ${t.fibB}% or more = Buy, ${t.fibS}% or less = Sell`],
+      ["14日", `${t.rsiS}以上=売り、${t.rsiB}以下=買い`, `${t.rsiS} or more = Sell, ${t.rsiB} or less = Buy`],
+      ["9/26/52日", `9日RCIが${sgn(t.rciS)}以上=売り、${sgn(t.rciB)}以下=買い`, `9-day RCI ${sgn(t.rciS)} or more = Sell, ${sgn(t.rciB)} or less = Buy`],
+      ["20日", `${sgn(t.cciS)}以上=売り、${sgn(t.cciB)}以下=買い`, `${sgn(t.cciS)} or more = Sell, ${sgn(t.cciB)} or less = Buy`],
+      ["12/26/9", "MACD>シグナル=買い、<シグナル=売り"],
+      ["14/3/3", `%Dが${t.stS}以上で%D<Slow%D=売り、${t.stB}以下で%D>Slow%D=買い`, `%D ${t.stS}+ and %D<Slow%D = Sell, %D ${t.stB} or less and %D>Slow%D = Buy`],
+      ["12日", `${t.psyS}%以上=売り、${t.psyB}%以下=買い`, `${t.psyS}% or more = Sell, ${t.psyB}% or less = Buy`],
+      ["14日", `${sgn(t.wrS)}以上（または直近2日で下抜け）=売り、${sgn(t.wrB)}以下（または上抜け）=買い`, `${sgn(t.wrS)} or above (or crossed down in the last 2 days) = Sell, ${sgn(t.wrB)} or below (or crossed up) = Buy`],
+      ["10日", "プラス=買い、マイナス=売り"]];
+    const mid = o > 1 ? [`、+1〜+${o - 1}=やや買い、0=中立、−1〜−${o - 1}=やや売り、`, `, +1 to +${o - 1} = Mild buy, 0 = Neutral, −1 to −${o - 1} = Mild sell, `] : ["、0=中立、", ", 0 = Neutral, "];
+    const ovj = `総合は「買いの数−売りの数」で、+${o}以上=買いシグナル優勢${mid[0]}−${o}以下=売りシグナル優勢。上昇が続くと、RSIなどの指標は「売り（過熱）」になりやすい点に注意。`;
+    const ove = `Overall score = buys − sells: +${o} or more = Strong buy${mid[1]}−${o} or less = Strong sell. In a long rally, indicators such as RSI tend to show Sell (overbought).`;
+    for (const r of R) if (r[2]) window.T16DYN[r[1]] = r[2];
+    window.T16DYN[ovj] = ove;
+    return { R, ov: ovj };
+  }
 
   function judge(x) {
     const T = x.T, C = x.C, H = x.H, L = x.L, D = x.D, rows = [];
@@ -398,9 +434,9 @@ const T16 = (() => {
     const xs = (c, up = "GC", dn = "DC") => c ? `（${fd(D[c[0]])} ${c[1] > 0 ? up : dn}）` : "";
     const arrow = a => a[T] > a[T - 1] ? "↑" : a[T] < a[T - 1] ? "↓" : "→";
     const sc = sign(x.ma5[T] - x.ma25[T]) + sign(x.ma25[T] - x.ma75[T]) + sign(C[T] - x.ma25[T]);
-    add(sc >= 2 ? "買" : sc <= -2 ? "売" : "中", `5日 ${fp(x.ma5[T])} / 25日 ${fp(x.ma25[T])}${arrow(x.ma25)} / 75日 ${fp(x.ma75[T])}${arrow(x.ma75)}　5-25${xs(x.x525)}　25-75${xs(x.x2575)}`);
+    add(sc >= TH.ma ? "買" : sc <= -TH.ma ? "売" : "中", `5日 ${fp(x.ma5[T])} / 25日 ${fp(x.ma25[T])}${arrow(x.ma25)} / 75日 ${fp(x.ma75[T])}${arrow(x.ma75)}　5-25${xs(x.x525)}　25-75${xs(x.x2575)}`);
     const pb = x.pctb[T];
-    add(pb >= 1 ? "売" : pb <= 0 ? "買" : "中", `%B ${pb.toFixed(2)} / バンド幅 ${x.bw[T].toFixed(1)}%　+2σ ${fp(x.bbu2[T])}・−2σ ${fp(x.bbl2[T])}`);
+    add(pb >= TH.bbS ? "売" : pb <= TH.bbB ? "買" : "中", `%B ${pb.toFixed(2)} / バンド幅 ${x.bw[T].toFixed(1)}%　+2σ ${fp(x.bbu2[T])}・−2σ ${fp(x.bbl2[T])}`);
     const tk = x.tenkan[T], kj = x.kijun[T], top = Math.max(x.sA[T], x.sB[T]), bot = Math.min(x.sA[T], x.sB[T]);
     const c1 = tk > kj ? 1 : tk < kj ? -1 : 0, c2 = C[T] > top ? 1 : C[T] < bot ? -1 : 0, c3 = C[T] > H[T - 25] ? 1 : C[T] < L[T - 25] ? -1 : 0;
     let st, sig;
@@ -410,36 +446,36 @@ const T16 = (() => {
     x.ichi = { st, c1, c2, c3, top, bot };
     add(sig, `${st}　転換線 ${fp(tk)} / 基準線 ${fp(kj)} / 雲 ${fp(bot)}〜${fp(top)}（${c2 > 0 ? "雲の上" : c2 < 0 ? "雲の下" : "雲の中"}） / 遅行スパンは26日前の足より${c3 > 0 ? "上" : c3 < 0 ? "下" : "中"}`);
     const adx = x.adx[T], rising = adx > x.adx[T - 1];
-    sig = "中"; if (adx >= 20 && rising) sig = x.pdi[T] > x.mdi[T] ? "買" : x.mdi[T] > x.pdi[T] ? "売" : "中";
-    add(sig, `+DI ${x.pdi[T].toFixed(1)} / −DI ${x.mdi[T].toFixed(1)} / ADX ${adx.toFixed(1)}${rising ? "↑" : "↓"}${adx < 20 ? "（トレンド弱い）" : ""}${xs(x.xdmi, "+DI上抜け", "−DI上抜け")}`);
+    sig = "中"; if (adx >= TH.adx && rising) sig = x.pdi[T] > x.mdi[T] ? "買" : x.mdi[T] > x.pdi[T] ? "売" : "中";
+    add(sig, `+DI ${x.pdi[T].toFixed(1)} / −DI ${x.mdi[T].toFixed(1)} / ADX ${adx.toFixed(1)}${rising ? "↑" : "↓"}${adx < TH.adx ? "（トレンド弱い）" : ""}${xs(x.xdmi, "+DI上抜け", "−DI上抜け")}`);
     const s0 = runStart(x.pt, T);
     add(x.pt[T] > 0 ? "買" : "売", `${x.pt[T] > 0 ? "上昇" : "下降"}トレンド（${fd(D[s0])}転換）/ 翌日SAR ${fp(x.sarNext)}`);
     const uf = x.upf.length ? x.upf[x.upf.length - 1] : null, df = x.dnf.length ? x.dnf[x.dnf.length - 1] : null;
     sig = "中"; if (uf !== null && C[T] > H[uf]) sig = "買"; else if (df !== null && C[T] < L[df]) sig = "売";
     add(sig, (uf !== null ? `上フラクタル ${fd(D[uf])} ${fp(H[uf])}` : "上フラクタルなし") + " / " + (df !== null ? `下フラクタル ${fd(D[df])} ${fp(L[df])}` : "下フラクタルなし"));
     const dv = x.dev25[T], m = x.ma25[T];
-    add(dv >= 5 ? "売" : dv <= -5 ? "買" : "中", `25日線から ${dv >= 0 ? "+" : ""}${dv.toFixed(2)}%　+3% ${fp(m * 1.03)}・+5% ${fp(m * 1.05)}・−3% ${fp(m * 0.97)}・−5% ${fp(m * 0.95)}`);
+    add(dv >= TH.envS ? "売" : dv <= TH.envB ? "買" : "中", `25日線から ${dv >= 0 ? "+" : ""}${dv.toFixed(2)}%　+3% ${fp(m * 1.03)}・+5% ${fp(m * 1.05)}・−3% ${fp(m * 0.97)}・−5% ${fp(m * 0.95)}`);
     const fb = x.fib;
     if (fb.ih >= T - 1) add("買", `直近40日の高値圏（${fd(D[fb.ih])} 高値 ${fp(fb.hi)}）`);
     else if (!isN(fb.ret)) add("中", "計算不可");
-    else add(fb.ret >= 61.8 ? "買" : fb.ret <= 23.6 ? "売" : "中", `${fd(D[fb.ih])} ${fp(fb.hi)} → ${fd(D[fb.il])} ${fp(fb.lo)} の ${fb.ret.toFixed(1)}%戻し　38.2% ${fp(fb.lv[382])}・50% ${fp(fb.lv[500])}・61.8% ${fp(fb.lv[618])}`);
-    const rs = x.rsi[T]; add(rs >= 70 ? "売" : rs <= 30 ? "買" : "中", rs.toFixed(1));
-    const r9 = x.rci9[T]; add(r9 >= 80 ? "売" : r9 <= -80 ? "買" : "中", `9日 ${Math.round(r9)} / 26日 ${Math.round(x.rci26[T])} / 52日 ${Math.round(x.rci52[T])}`);
-    const cc = x.cci[T]; add(cc >= 100 ? "売" : cc <= -100 ? "買" : "中", cc.toFixed(1));
+    else add(fb.ret >= TH.fibB ? "買" : fb.ret <= TH.fibS ? "売" : "中", `${fd(D[fb.ih])} ${fp(fb.hi)} → ${fd(D[fb.il])} ${fp(fb.lo)} の ${fb.ret.toFixed(1)}%戻し　38.2% ${fp(fb.lv[382])}・50% ${fp(fb.lv[500])}・61.8% ${fp(fb.lv[618])}`);
+    const rs = x.rsi[T]; add(rs >= TH.rsiS ? "売" : rs <= TH.rsiB ? "買" : "中", rs.toFixed(1));
+    const r9 = x.rci9[T]; add(r9 >= TH.rciS ? "売" : r9 <= TH.rciB ? "買" : "中", `9日 ${Math.round(r9)} / 26日 ${Math.round(x.rci26[T])} / 52日 ${Math.round(x.rci52[T])}`);
+    const cc = x.cci[T]; add(cc >= TH.cciS ? "売" : cc <= TH.cciB ? "買" : "中", cc.toFixed(1));
     const mc = x.macd[T], sg = x.sig[T];
     add(mc > sg ? "買" : mc < sg ? "売" : "中", `MACD ${mc.toFixed(1)} / シグナル ${sg.toFixed(1)}（0ライン${mc > 0 ? "より上" : "より下"}）${xs(x.xmacd)}`);
     const dd = x.dd[T], sd = x.sd[T];
-    add(dd >= 80 && dd < sd ? "売" : dd <= 20 && dd > sd ? "買" : "中", `%K ${x.k[T].toFixed(1)} / %D ${dd.toFixed(1)} / Slow%D ${sd.toFixed(1)}${dd >= 80 ? "（過熱圏）" : dd <= 20 ? "（売られ過ぎ圏）" : ""}`);
-    const ps = x.psy[T]; add(ps >= 75 ? "売" : ps <= 25 ? "買" : "中", `${ps.toFixed(1)}%（12日中${Math.round(ps * 12 / 100)}日上昇）`);
+    add(dd >= TH.stS && dd < sd ? "売" : dd <= TH.stB && dd > sd ? "買" : "中", `%K ${x.k[T].toFixed(1)} / %D ${dd.toFixed(1)} / Slow%D ${sd.toFixed(1)}${dd >= TH.stS ? "（過熱圏）" : dd <= TH.stB ? "（売られ過ぎ圏）" : ""}`);
+    const ps = x.psy[T]; add(ps >= TH.psyS ? "売" : ps <= TH.psyB ? "買" : "中", `${ps.toFixed(1)}%（12日中${Math.round(ps * 12 / 100)}日上昇）`);
     const wr = x.wr, rec = [wr[T - 2], wr[T - 1]];
-    const sell = wr[T] >= -20 || (Math.max(...rec) >= -20 && wr[T] < -20), buy = wr[T] <= -80 || (Math.min(...rec) <= -80 && wr[T] > -80);
+    const sell = wr[T] >= TH.wrS || (Math.max(...rec) >= TH.wrS && wr[T] < TH.wrS), buy = wr[T] <= TH.wrB || (Math.min(...rec) <= TH.wrB && wr[T] > TH.wrB);
     add(sell ? "売" : buy ? "買" : "中", wr[T].toFixed(1));
     const mo = x.mom[T]; add(mo > 0 ? "買" : mo < 0 ? "売" : "中", `${mo >= 0 ? "+" : ""}${mo.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}（10日前比）`);
     return rows;
   }
   function overall(rows) {
     const b = rows.filter(r => r[1] === "買").length, s = rows.filter(r => r[1] === "売").length, sc = b - s;
-    const label = sc >= 4 ? "買いシグナル優勢" : sc >= 1 ? "やや買い" : sc === 0 ? "中立" : sc >= -3 ? "やや売り" : "売りシグナル優勢";
+    const label = sc >= TH.ov ? "買いシグナル優勢" : sc >= 1 ? "やや買い" : sc === 0 ? "中立" : sc > -TH.ov ? "やや売り" : "売りシグナル優勢";
     return { b, s, n: rows.length - b - s, sc, label };
   }
   function trend(x) {
@@ -474,7 +510,7 @@ const T16 = (() => {
     const x = compute(bars), rows = judge(x);
     return { x, rows, ov: overall(rows), trend: trend(x), lv: levels(x) };
   }
-  return { parseRow, checkBars, analyze, compute, judge, overall, trend, levels, isTradingDay, nextTradingDays, fd, fp, NAMES, RULES };
+  return { parseRow, checkBars, analyze, compute, judge, overall, trend, levels, isTradingDay, nextTradingDays, fd, fp, NAMES, rules, DEF, setTH, getTH: () => ({ ...TH }) };
 })();
 
 
@@ -674,10 +710,49 @@ function detailView(key) {
   <h3>一目均衡表　これからの雲</h3>
   <div class="kv"><div><span>${fd(f0[0])}</span><span>${cloud(f0)}</span></div><div><span>${fd(f1[0])}</span><span>${cloud(f1)}</span></div>
   <div><span>雲のねじれ</span><span>${x.twist.map(fd).join("、") || "なし"}</span></div></div>
-  <details><summary>判定ルールと設定</summary>${T16.NAMES.map((n, i) => `<div><b>${n}</b>（${T16.RULES[i][0]}）${T16.RULES[i][1]}</div>`).join("")}
-  <div>総合は「買いの数−売りの数」で、+4以上=買いシグナル優勢、+1〜+3=やや買い、0=中立、−1〜−3=やや売り、−4以下=売りシグナル優勢。上昇が続くと、RSIなどの指標は「売り（過熱）」になりやすい点に注意。</div></details>
+  ${rulesBox()}
   ${delBox}${foot()}`;
 }
+
+const TH_UI = [
+  [0, [["スコア", "ma", "以上で買い（−側で売り）"]]],
+  [1, [["%B", "bbS", "以上で売り"], ["%B", "bbB", "以下で買い"]]],
+  [3, [["ADX", "adx", "以上で判定"]]],
+  [6, [["", "envS", "%以上で売り"], ["", "envB", "%以下で買い"]]],
+  [7, [["", "fibB", "%以上で買い"], ["", "fibS", "%以下で売り"]]],
+  [8, [["", "rsiS", "以上で売り"], ["", "rsiB", "以下で買い"]]],
+  [9, [["", "rciS", "以上で売り"], ["", "rciB", "以下で買い"]]],
+  [10, [["", "cciS", "以上で売り"], ["", "cciB", "以下で買い"]]],
+  [12, [["%D", "stS", "以上で売り"], ["%D", "stB", "以下で買い"]]],
+  [13, [["", "psyS", "%以上で売り"], ["", "psyB", "%以下で買い"]]],
+  [14, [["", "wrS", "以上で売り"], ["", "wrB", "以下で買い"]]],
+  [-1, [["±", "ov", "以上で「優勢」"]]]];
+Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "以下で買い": "or less: Buy",
+  "以上で買い": "or more: Buy", "以下で売り": "or less: Sell", "%以上で売り": "% or more: Sell", "%以下で買い": "% or less: Buy", "%以上で買い": "% or more: Buy", "%以下で売り": "% or less: Sell",
+  "以上で判定": "or more to judge", "以上で「優勢」": "or more: Strong", "スコア": "Score", "総合": "Overall", "基準値を変える": "Change thresholds",
+  "初期値に戻す": "Reset to defaults", "（変更あり）": " (customized)", "数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。": "Changes apply to every stock right away (saved on this device)." });
+function rulesBox() {
+  const th = T16.getTH(), dirty = Object.keys(T16.DEF).some(k => th[k] !== T16.DEF[k]), rs = T16.rules();
+  const inp = k => `<input type="number" inputmode="decimal" step="any" class="thi${th[k] !== T16.DEF[k] ? " chg" : ""}" data-th="${k}" value="${th[k]}">`;
+  return `<details id="rules"${S.rulesOpen ? " open" : ""}><summary>判定ルールと設定${dirty ? "<span class=\"chgm\">（変更あり）</span>" : ""}</summary>${T16.NAMES.map((n, i) => `<div><b>${n}</b>（${rs.R[i][0]}）${rs.R[i][1]}</div>`).join("")}
+  <div>${rs.ov}</div>
+  <div class="thbox"><h4>基準値を変える</h4><p class="note">数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。</p>
+  ${TH_UI.map(([i, fs]) => `<div class="thr"><b>${i < 0 ? "総合" : T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
+  <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>初期値に戻す</button></div></details>`;
+}
+function applyTH(o) {
+  T16.setTH(o);
+  for (const c of Object.keys(S.res)) analyze(c);
+  render();
+}
+document.addEventListener("toggle", e => { if (e.target.id === "rules") S.rulesOpen = e.target.open; }, true);
+document.addEventListener("change", e => {
+  const el = e.target.closest && e.target.closest("input[data-th]"); if (!el) return;
+  const o = T16.getTH(), v = el.value.trim();
+  o[el.dataset.th] = v === "" || !isFinite(+v) ? T16.DEF[el.dataset.th] : +v;
+  applyTH(o);
+});
+document.addEventListener("click", e => { if (e.target.closest("#threset")) applyTH({}); });
 
 const IVS = [["1", "1分足"], ["2", "2分足"], ["3", "3分足"], ["4", "4分足"], ["5", "5分足"], ["10", "10分足"], ["15", "15分足"], ["30", "30分足"], ["60", "60分足"], ["D", "日足"], ["W", "週足"], ["M", "月足"]];
 const ivName = k => (IVS.find(v => v[0] === k) || IVS[9])[1];
@@ -1364,7 +1439,7 @@ function applyIndex(ix) {
   const JP = /[　-ヿ一-鿿！-～]/;
   function tr(s) {
     if (!JP.test(s)) return s;
-    const t = s.trim(); if (EXACT[t]) return s.replace(t, EXACT[t]);
+    const t = s.trim(); const dy = window.T16DYN || {}; if (dy[t]) return s.replace(t, dy[t]); if (EXACT[t]) return s.replace(t, EXACT[t]);
     const ph = () => { for (const [a, b] of pairs) if (s.includes(a)) s = s.split(a).join(b); };
     for (const [r, v] of RX.slice(0, 25)) s = s.replace(r, v);
     ph();
