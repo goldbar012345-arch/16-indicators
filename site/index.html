@@ -948,7 +948,7 @@ const keyOf = el => (el.getAttribute("href") || "").slice(2);
 function lpReset() { clearTimeout(LP.t); LP.el = null; LP.on = false; }
 function lpStart() {
   if (!LP.el) return;
-  if (S.sort !== "add") { say("並び替えは「登録順」のときのみできます", true); lpReset(); const m = $("#msg"); if (m) m.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  if (S.sort !== "add") { say("注 : 並び替えは登録順のときのみできます。", true); lpReset(); const m = $("#msg"); if (m) m.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   document.querySelectorAll(".sw.open").forEach(e => e.classList.remove("open")); S.openK = null;
   LP.cards = [...document.querySelectorAll(".rows .sw")];
   LP.from = LP.to = LP.cards.indexOf(LP.el);
