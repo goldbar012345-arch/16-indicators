@@ -531,7 +531,7 @@ function watchCode(code) { loadCD(code); }
 function cardHTML(it) {
   const code = it.code, r = code && S.res[code], meta = code && S.meta[code];
   const nm0 = it.name || (meta && meta.name) || it.q, name = esc(nm0);
-  const lg = code && S.logos && S.logos.has(code) ? `<img src="logo/${esc(code)}.png" alt="" loading="lazy">` : esc(String(nm0 || "?").replace(/^(株式会社|\(株\))/, "").slice(0, 1));
+  const lg = code && S.logos && S.logos[code] ? `<img src="logo/${esc(code)}.${esc(S.logos[code])}" alt="" loading="lazy">` : esc(String(nm0 || "?").replace(/^(株式会社|\(株\))/, "").slice(0, 1));
   const head = `<div class="r1"><div class="nmw"><span class="logo" aria-hidden="true">${lg}</span><div><div class="nm">${name}</div><div class="cd">${esc(code || "")}${code ? mkt(code) : ""}</div></div></div>`;
   if (!r || r.short !== undefined || r.err) {
     const why = r && r.err ? "計算できませんでした：" + esc(r.err) : r && r.short ? `データ${r.short}日分（90日分そろうと判定します）` : (S.loaded && !S.meta[code] ? "まだ対応していない銘柄です" : "読み込み中…");
@@ -953,7 +953,7 @@ document.addEventListener("click", ev => {
   if (LP.just && ev.target.closest(".card")) { ev.preventDefault(); ev.stopPropagation(); LP.just = false; } }, true);
 addEventListener("hashchange", () => { S.confirmDel = false; S.ivOpen = false; S.zoom = { n: defN(S.iv), end: 0 }; render(); scrollTo(0, 0); });
 try { S.sort = localStorage.getItem("t16sort") || "add"; } catch (e) {}
-fetch("logo/index.json").then(r => r.json()).then(a => { S.logos = new Set(a); render(); }).catch(() => {});
+fetch("logo/index.json").then(r => r.json()).then(a => { S.logos = Array.isArray(a) ? Object.fromEntries(a.map(c => [c, "png"])) : a; render(); }).catch(() => {});
 fetch("stocks.json").then(r => r.json()).then(a => { if (!Array.isArray(a)) return; S.list = a; S.lmap = new Map(a.map(x => [x[0], x])); if (S.ix) applyIndex(S.ix); else render(); }).catch(() => {});
 document.addEventListener("input", ev => { if (ev.target.id !== "q") return; S.qv = ev.target.value; S.sugOpen = true; updSug(); });
 document.addEventListener("focusin", ev => { if (ev.target.id === "q" && S.qv) { S.sugOpen = true; updSug(); } });

@@ -28,28 +28,48 @@ def main():
             if host:
                 site[t] = host[4:] if host.startswith("www.") else host
     print("websites found:", len(site), "of", len(codes))
+    for c in ("8058", "8001", "8031", "7203", "9104"):
+        print("  sample", c, site.get(c))
     os.makedirs(OUT, exist_ok=True)
-    ok = []
+    ok = {}; errs = {}
+    EXT = {"image/png": "png", "image/x-icon": "ico", "image/vnd.microsoft.icon": "ico", "image/jpeg": "jpg", "image/gif": "gif", "image/svg+xml": "svg", "image/webp": "webp"}
 
     def job(item):
         code, host = item
-        try:
-            st, ct, data = get(f"https://www.google.com/s2/favicons?domain={urllib.parse.quote(host)}&sz=128")
-            if st == 200 and ct.startswith("image/") and len(data) > 200:
-                with open(os.path.join(OUT, f"{code}.png"), "wb") as f:
-                    f.write(data)
-                ok.append(code)
-        except Exception:
-            pass
+        h = urllib.parse.quote(host)
+        for url in (f"https://www.google.com/s2/favicons?domain={h}&sz=128", f"https://icons.duckduckgo.com/ip3/{h}.ico"):
+            for attempt in range(3):
+                try:
+                    st, ct, data = get(url)
+                    ext = EXT.get(ct.split(";")[0].strip())
+                    if st == 200 and ext and len(data) > 200:
+                        with open(os.path.join(OUT, f"{code}.{ext}"), "wb") as f:
+                            f.write(data)
+                        ok[code] = ext
+                        return
+                    errs[code] = f"{st} {ct} {len(data)}"
+                    break
+                except urllib.error.HTTPError as e:
+                    errs[code] = f"HTTP {e.code}"
+                    if e.code == 429:
+                        time.sleep(5 * (attempt + 1)); continue
+                    break
+                except Exception as e:
+                    errs[code] = str(e)[:60]
+                    time.sleep(1)
 
-    with ThreadPoolExecutor(8) as ex:
+    with ThreadPoolExecutor(4) as ex:
         list(ex.map(job, sorted(site.items())))
     for fn in os.listdir(OUT):
-        if fn.endswith(".png") and fn[:-4] not in ok:
+        c, _, e = fn.rpartition(".")
+        if fn != "index.json" and ok.get(c) != e:
             os.remove(os.path.join(OUT, fn))
     with open(os.path.join(OUT, "index.json"), "w") as f:
-        json.dump(sorted(ok), f, separators=(",", ":"))
-    print("logos saved:", len(ok))
+        json.dump(ok, f, separators=(",", ":"), sort_keys=True)
+    import collections
+    print("logos saved:", len(ok), "failed:", collections.Counter(v.split(" ")[0] + " " + v.split(" ")[1] if v.startswith("HTTP") else v[:30] for c, v in errs.items() if c not in ok).most_common(5))
+    for c in ("8058", "8001", "8031", "7203", "9104"):
+        print("  result", c, ok.get(c), errs.get(c))
 
 
 if __name__ == "__main__":
