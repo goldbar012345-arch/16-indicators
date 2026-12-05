@@ -703,7 +703,7 @@ function detailView(key) {
   if (!it) return `<div class="msg" id="msg"></div><a class="back" href="#">← 一覧へ</a><div class="empty"><h2>この銘柄はリストにありません</h2></div>`;
   const code = it.code, r = code && S.res[code], meta = code && S.meta[code];
   const name = esc(it.name || (meta && meta.name) || it.q);
-  const delBox = `<div class="del">${S.confirmDel ? `<span>${name}を削除しますか？</span><button class="danger" id="delok">削除</button><button id="delno">やめる</button>` : `<button id="delb" class="danger">削除</button>`}</div>`;
+  const delBox = `<div class="del">${S.confirmDel ? `<span>${name}を一覧から削除しますか？</span><button class="danger" id="delok">削除</button><button id="delno">やめる</button>` : `<button id="delb" class="danger">一覧から削除</button>`}</div>`;
   if (!r || r.short !== undefined || r.err) return `<div class="msg" id="msg"></div><a class="back" href="#">← 一覧へ</a><div class="dh"><h2>${name}</h2></div>
     <div class="empty">${r && r.err ? esc(r.err) : `まだ判定に必要な株価がそろっていません。`}</div>
     <div class="ref">${updArea(code || "all", "この銘柄を更新", `16指標アプリの${code || it.q}を更新して`)}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}${delBox}`;
@@ -750,7 +750,7 @@ const TH_UI = [
   [-1, [["±", "ov", "以上で「優勢」"]]]];
 Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "以下で買い": "or less: Buy",
   "以上で買い": "or more: Buy", "以下で売り": "or less: Sell", "%以上で売り": "% or more: Sell", "%以下で買い": "% or less: Buy", "%以上で買い": "% or more: Buy", "%以下で売り": "% or less: Sell",
-  "以上で判定": "or more to judge", "以上で「優勢」": "or more: Strong", "スコア": "Score", "総合": "Overall", "基準値": "Thresholds", "設定": "Settings",
+  "以上で判定": "or more to judge", "一覧から削除": "Remove from list", "以上で「優勢」": "or more: Strong", "スコア": "Score", "総合": "Overall", "基準値": "Thresholds", "設定": "Settings",
   "初期値に戻す": "Reset to defaults", "（変更あり）": " (customized)", "数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。": "Changes apply to every stock right away (saved on this device)." });
 function useNote(n) {
   const j = `チェックを外した指標は、ランプと総合スコアから外れます（使用中 ${n}/16）。`;
@@ -1363,7 +1363,7 @@ function applyIndex(ix) {
     ["候補から選んでください", "Choose from the suggestions"],
     ["まず銘柄を追加しよう", "Start by adding a stock"],
     ["をリストから外しますか？", " — remove from your list?"],
-    ["を削除しますか？", " — delete?"],
+    ["を一覧から削除しますか？", " — remove from your list?"],
     ["リストから外す", "Remove from list"],
     ["一目均衡表　これからの雲", "Ichimoku: upcoming cloud"],
     ["判定ルールと設定", "Rules and settings"],
@@ -1526,7 +1526,7 @@ function applyIndex(ix) {
       if (pe.closest(".nm") || pe.matches(".dh h2,.sg,.del span")) {
         const k = v.trim(), e = JP2EN[k];
         if (e) n.nodeValue = v.replace(k, e);
-        else if (pe.matches(".del span")) { const m = v.match(/^(.+)を削除しますか？$/); if (m) n.nodeValue = `Delete ${JP2EN[m[1]] || m[1]}?`; }
+        else if (pe.matches(".del span")) { const m = v.match(/^(.+)を一覧から削除しますか？$/); if (m) n.nodeValue = `Remove ${JP2EN[m[1]] || m[1]} from your list?`; }
         continue;
       }
       const t = tr(v); if (t !== v) { orig.set(n, v); n.nodeValue = t; } }
