@@ -599,7 +599,7 @@ function sugs(q) {
 function sugHTML() {
   if (!S.sugOpen) return "";
   const have = new Set(S.items.map(i => i.code));
-  return sugs(S.qv).map(x => `<button type="button" class="sg" data-c="${esc(x[0])}">${esc(x[1])}<span>${have.has(x[0]) ? "登録済み・" : ""}${esc(x[0])} 東${esc(x[2])}</span></button>`).join("");
+  return sugs(S.qv).map(x => `<button type="button" class="sg" data-c="${esc(x[0])}">${esc(x[1])}<span>${have.has(x[0]) ? "登録済み・" : ""}${esc(x[0])} ${x[2] === "T" ? "TPM" : "東" + esc(x[2])}</span></button>`).join("");
 }
 function updSug() { const el = $("#sug"); if (el) el.innerHTML = sugHTML(); }
 async function addPick(code) {

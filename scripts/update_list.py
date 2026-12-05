@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh site/stocks.json from JPX's monthly list of listed issues (all TSE Prime/Standard/Growth companies).
+"""Refresh site/stocks.json from JPX's monthly list of listed issues (all TSE Prime/Standard/Growth and TOKYO PRO Market companies).
 Rows: [code, name, P|S|G, sector33]."""
 import io, json, os, re, urllib.parse, urllib.request
 
@@ -30,18 +30,23 @@ def main():
     table = [[("" if c is None else c) for c in r] for r in table]
     head = [str(c).strip() for c in table[0]]
     ci = {k: head.index(k) for k in ("コード", "銘柄名", "市場・商品区分", "33業種区分")}
-    rows = []
+    rows, mk = [], {}
     for v in table[1:]:
         mkt = str(v[ci["市場・商品区分"]])
-        m = next((MK[k] for k in MK if mkt.startswith(k)), None)
-        if not m or "株式" not in mkt:
-            continue
+        mk[mkt] = mk.get(mkt, 0) + 1
+        if "PRO" in mkt.upper():
+            m = "T"
+        else:
+            m = next((MK[k] for k in MK if mkt.startswith(k)), None)
+            if not m or "株式" not in mkt:
+                continue
         code = v[ci["コード"]]
         code = str(int(code)) if isinstance(code, (int, float)) else str(code).strip().upper()
         sec = str(v[ci["33業種区分"]]).strip()
         rows.append([code, str(v[ci["銘柄名"]]).strip(), m, "" if sec in ("-", "") else sec])
     if len(rows) < 3000:
         raise SystemExit(f"too few rows: {len(rows)}")
+    print("markets:", mk)
     rows.sort(key=lambda x: x[0])
     p = os.path.join(ROOT, "site", "stocks.json")
     old = {x[0] for x in json.load(open(p, encoding="utf-8"))}
