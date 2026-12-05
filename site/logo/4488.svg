@@ -1,0 +1,14 @@
+<svg width="52" height="52" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+<style>
+  path {
+    fill: black; /*ライトモードでの色*/
+  }
+  @media (prefers-color-scheme: dark) {
+    path {
+      fill: #fff; /*ダークモードでの色*/
+    }
+  }
+</style>
+<path d="M0 52L25.9218 35.9254L47.1495 51.9791H51.8435L32.0084 22.8132L0 52Z" fill="black"/>
+<path d="M52 0L25.9218 16.0955L4.85055 0.0156469H0L19.8351 29.2024L52 0Z" fill="black"/>
+</svg>

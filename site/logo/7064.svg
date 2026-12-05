@@ -1,0 +1,7 @@
+<!-- Favicon: ブランド赤の角丸正方形 + 白抜き "H"。
+     Phase 1 暫定。後続フェーズでロゴ "o" シンボル抽出版に置換検討。 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="6" fill="#D84B5A"/>
+  <path d="M 9 8 H 12 V 14.5 H 20 V 8 H 23 V 24 H 20 V 17.5 H 12 V 24 H 9 Z"
+        fill="#FFFFFF"/>
+</svg>
