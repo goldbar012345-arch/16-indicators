@@ -27,6 +27,16 @@ button,input{font:inherit;color:inherit}
 .thi.chg{border-color:#f5c542;color:#ffd970}.chgm{color:#ffd970;font-weight:normal;margin-left:.3em}
 .thrst{margin-top:.6rem;padding:.4rem .9rem;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:inherit;font:inherit;cursor:pointer}
 .thrst:disabled{opacity:.4;cursor:default}
+.hbtn{display:flex;align-items:center;gap:10px}
+.infob{width:34px;height:34px;flex:none;border:1.5px solid var(--ink);border-radius:50%;background:var(--card);color:var(--ink);font:italic 700 18px/1 Georgia,"Times New Roman",serif;cursor:pointer;display:grid;place-items:center;padding:0}
+#dlg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px}
+#dlg[hidden]{display:none}
+.dlgs{position:relative;width:min(640px,100%);max-height:92vh;overflow:auto;background:var(--bg,#111);border:1px solid var(--line);border-radius:16px;padding:16px 16px 20px;box-shadow:0 10px 40px rgba(0,0,0,.5);font-size:14px;line-height:1.6}
+.dlgs .rl>div{padding:4px 0}
+.dlgh{margin:0 40px 10px 0}
+.dlgx{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;line-height:1;cursor:pointer}
+html.noscr{overflow:hidden}
+html[lang=en] .rt{margin-left:.35em}
 </style>
 </head>
 <body>
@@ -58,7 +68,7 @@ button,input{font:inherit;color:inherit}
 <div class="wrap">
 <header class="top">
   <h1>16 Indicators</h1>
-  <div class="trc"><button type="button" id="lang" class="langb" data-notr>English</button><div class="upd" id="upd">読み込み中…</div></div>
+  <div class="trc"><div class="hbtn"><button type="button" id="info" class="infob" aria-label="判定ルールと設定" title="判定ルールと設定">i</button><button type="button" id="lang" class="langb" data-notr>English</button></div><div class="upd" id="upd">読み込み中…</div></div>
 </header>
 <main id="view"></main>
 </div>
@@ -710,7 +720,6 @@ function detailView(key) {
   <h3>一目均衡表　これからの雲</h3>
   <div class="kv"><div><span>${fd(f0[0])}</span><span>${cloud(f0)}</span></div><div><span>${fd(f1[0])}</span><span>${cloud(f1)}</span></div>
   <div><span>雲のねじれ</span><span>${x.twist.map(fd).join("、") || "なし"}</span></div></div>
-  ${rulesBox()}
   ${delBox}${foot()}`;
 }
 
@@ -734,18 +743,33 @@ Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側�
 function rulesBox() {
   const th = T16.getTH(), dirty = Object.keys(T16.DEF).some(k => th[k] !== T16.DEF[k]), rs = T16.rules();
   const inp = k => `<input type="number" inputmode="decimal" step="any" class="thi${th[k] !== T16.DEF[k] ? " chg" : ""}" data-th="${k}" value="${th[k]}">`;
-  return `<details id="rules"${S.rulesOpen ? " open" : ""}><summary>判定ルールと設定${dirty ? "<span class=\"chgm\">（変更あり）</span>" : ""}</summary>${T16.NAMES.map((n, i) => `<div><b>${n}</b>（${rs.R[i][0]}）${rs.R[i][1]}</div>`).join("")}
+  return `<h3 class="dlgh">判定ルールと設定${dirty ? "<span class=\"chgm\">（変更あり）</span>" : ""}</h3><div class="rl">${T16.NAMES.map((n, i) => `<div><b>${n}</b>（${esc(rs.R[i][0])}）<span class="rt">${esc(rs.R[i][1])}</span></div>`).join("")}
   <div>${rs.ov}</div>
   <div class="thbox"><h4>基準値を変える</h4><p class="note">数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。</p>
   ${TH_UI.map(([i, fs]) => `<div class="thr"><b>${i < 0 ? "総合" : T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
-  <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>初期値に戻す</button></div></details>`;
+  <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>初期値に戻す</button></div></div>`;
 }
 function applyTH(o) {
   T16.setTH(o);
   for (const c of Object.keys(S.res)) analyze(c);
-  render();
+  render(); drawRules();
 }
-document.addEventListener("toggle", e => { if (e.target.id === "rules") S.rulesOpen = e.target.open; }, true);
+function drawRules() { const b = document.getElementById("dlgb"); if (b && !document.getElementById("dlg").hidden) b.innerHTML = rulesBox(); }
+function openRules(on) {
+  let d = document.getElementById("dlg");
+  if (!d) {
+    d = document.createElement("div"); d.id = "dlg"; d.hidden = true;
+    d.innerHTML = `<div class="dlgs" role="dialog" aria-modal="true"><button type="button" id="dlgx" class="dlgx" aria-label="閉じる">×</button><div id="dlgb"></div></div>`;
+    document.body.appendChild(d);
+  }
+  d.hidden = !on; document.documentElement.classList.toggle("noscr", on);
+  if (on) { document.getElementById("dlgb").innerHTML = rulesBox(); d.querySelector(".dlgs").scrollTop = 0; }
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("#info")) openRules(true);
+  else if (e.target.closest("#dlgx") || e.target.id === "dlg") openRules(false);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") openRules(false); });
 document.addEventListener("change", e => {
   const el = e.target.closest && e.target.closest("input[data-th]"); if (!el) return;
   const o = T16.getTH(), v = el.value.trim();
