@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """Fetch prices from Yahoo and build the static site into _site/.
 usage: python3 scripts/build.py  (reads codes.txt, site/)"""
-import json, os, shutil, time, datetime, urllib.request
+import json, os, shutil, sys, time, datetime, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from codec import enc
 
-SETS = [("1m", "7d"), ("5m", "60d"), ("60m", "1y"), ("1d", "5y"), ("1wk", "10y"), ("1mo", "max")]
+SETS = [("1m", "30d"), ("5m", "60d"), ("60m", "2y"), ("1d", "max"), ("1wk", "max"), ("1mo", "max")]
 JST = 9 * 3600
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "_site")
 
 
-def get(code, iv, rg):
+def get(code, iv, rg, p1=None, p2=None):
     for attempt in range(3):
         for h in ("query1", "query2"):
-            url = f"https://{h}.finance.yahoo.com/v8/finance/chart/{code}.T?range={rg}&interval={iv}"
+            q = f"period1={p1}&period2={p2}" if p1 is not None else f"range={rg}"
+            url = f"https://{h}.finance.yahoo.com/v8/finance/chart/{code}.T?{q}&interval={iv}"
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
                 with urllib.request.urlopen(req, timeout=30) as r:
@@ -65,10 +68,37 @@ def fix(o):
             o[iv] = sorted(rows + add)
 
 
+def parse(r):
+    rows = []
+    if not r or "timestamp" not in r:
+        return rows
+    q = r["indicators"]["quote"][0]
+    for i, t in enumerate(r["timestamp"]):
+        v = [q[k][i] for k in ("open", "high", "low", "close", "volume")]
+        if None in v[:4]:
+            continue
+        if not (v[1] >= max(v[0], v[3]) - 1e-6 and v[2] <= min(v[0], v[3]) + 1e-6):
+            continue
+        rows.append([t, r2(v[0]), r2(v[1]), r2(v[2]), r2(v[3]), int(v[4] or 0)])
+    return rows
+
+
 def build_code(code):
     o = {}
     for iv, rg in SETS:
-        r = get(code, iv, rg)
+        if iv == "1m" and rg == "30d":
+            # Yahoo serves 1-minute bars for the last 30 days, at most 7 days per request
+            now = int(time.time()); rows = {}
+            for k in range(5):
+                p2 = now - k * 6 * 86400; p1 = max(now - 29 * 86400, p2 - 6 * 86400)
+                if p1 >= p2:
+                    break
+                for row in parse(get(code, "1m", None, p1, p2)):
+                    rows[row[0]] = row
+                time.sleep(0.4)
+            o[iv] = [rows[t] for t in sorted(rows)]
+            continue
+        r = get(code, iv, None, 0, int(time.time())) if rg == "max" else get(code, iv, rg)
         if not r or "timestamp" not in r:
             o[iv] = []; continue
         q = r["indicators"]["quote"][0]; rows = []
@@ -100,16 +130,17 @@ def main():
         o = build_code(code)
         if not o.get("1d"):
             print("NO DATA", code); continue
-        o["u"] = idx["u"]
+        out = {k: enc(v) for k, v in o.items()}
+        out["u"] = idx["u"]
         with open(os.path.join(OUT, "data", f"{code}.json"), "w") as f:
-            json.dump(o, f, separators=(",", ":"))
+            json.dump(out, f, separators=(",", ":"))
         x = lst.get(code, [code, code, "", ""])
         last = datetime.datetime.fromtimestamp(o["1d"][-1][0] + JST, datetime.timezone.utc)
         today = last.date() == nowj.date()
         live = today and (nowj.hour, nowj.minute) < (15, 30)
         asof = f"{last.month}/{last.day} " + (f"{nowj.hour}:{nowj.minute:02d}時点" if live else "終値")
         idx["codes"][code] = {"name": x[1], "market": x[2], "sector": x[3] if len(x) > 3 else "", "asof": asof, "live": live}
-        print(code, {k: len(v) for k, v in o.items() if k != "u"})
+        print(code, {k: len(v) for k, v in o.items()})
     idx["order"] = [c for c in codes if c in idx["codes"]]
     alld = os.path.join(ROOT, "cache", "all")
     if os.path.exists(os.path.join(alld, "_meta.json")):

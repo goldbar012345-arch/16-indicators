@@ -192,6 +192,11 @@ html[lang=en] .sig{width:4.4em}
 .top{flex-wrap:nowrap}
 .top h1{font-size:clamp(24px,7.6vw,32px);white-space:nowrap}
 .upd{font-size:12px}
+/* 検索欄の×ボタン */
+.qw{position:relative;flex:1;display:flex}
+.qw input{flex:1;padding-right:44px!important}
+.add .qx{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:0;background:#5a5e66;color:#fff;font-size:16px;line-height:28px;padding:0;cursor:pointer}
+.qx[hidden]{display:none}
 </style>
 <script>
 /* tech16 計算エンジン（Python版 tech16.py の移植） */
@@ -492,7 +497,7 @@ const sgn = v => (v >= 0 ? "+" : "") + v.toLocaleString("en-US", { minimumFracti
 function analyze(code) {
   const f = S.cd[code], meta = S.meta[code];
   if (!f) { S.res[code] = f === false ? { err: "データを読み込めませんでした" } : undefined; return; }
-  let bars = (f["1d"] || []).map(r => { const d = new Date((r[0] + 9 * 3600) * 1000).toISOString().slice(0, 10); return { d, o: r[1], h: r[2], l: r[3], c: r[4], v: r[5] || 0 }; });
+  let bars = dec(f["1d"]).map(r => { const d = new Date((r[0] + 9 * 3600) * 1000).toISOString().slice(0, 10); return { d, o: r[1], h: r[2], l: r[3], c: r[4], v: r[5] || 0 }; });
   let live = !!(meta && meta.live);
   const lq = S.live && S.live.q && S.live.q[code];
   if (lq && meta) {
@@ -556,7 +561,7 @@ async function addPick(code) {
   if (!S.meta[code]) { say(`「${x[1]}」はまだ対応していない銘柄です（対応しているのは${Object.keys(S.meta).length}銘柄）`, true); return; }
   if (S.items.some(i => i.code === code)) { say(`注 : ${x[1]}(${code})はもう登録されています。`, true); return; }
   const items = [...S.items, { id: "i" + Date.now().toString(36), q: code, code, name: x[1], added: new Date().toISOString() }];
-  if (await saveItems(items)) { S.qv = ""; S.sugOpen = false; if ($("#q")) $("#q").value = ""; updSug(); say(`注 : ${x[1]}(${code})を追加しました。`); }
+  if (await saveItems(items)) { S.qv = ""; S.sugOpen = false; if ($("#q")) $("#q").value = ""; if ($("#qx")) $("#qx").hidden = true; updSug(); say(`注 : ${x[1]}(${code})を追加しました。`); }
 }
 const secOf = c => (c && S.meta[c] && S.meta[c].sector) || (c && S.lmap && (S.lmap.get(c) || [])[3]) || "";
 const sizeOf = c => S.hasMcap ? capOf(c) : ((c && S.meta[c] && +S.meta[c].tv) || 0);
@@ -620,7 +625,7 @@ function cardHTML(it) {
 function listView() {
   const items = [...S.items];
   if (S.sort === "score") items.sort((a, b) => ((S.res[b.code] || {}).ov?.sc ?? -99) - ((S.res[a.code] || {}).ov?.sc ?? -99));
-  const form = `<form class="add" id="addf"><input id="q" placeholder="銘柄名 or 銘柄コード" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button>追加</button></form>`;
+  const form = `<form class="add" id="addf"><span class="qw"><input id="q" placeholder="銘柄名 or 銘柄コード" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button type="button" id="qx" class="qx" aria-label="入力を消す" hidden>×</button></span><button>追加</button></form>`;
   const formW = `<div class="addw">${form}<div class="sug" id="sug">${sugHTML()}</div></div>`;
   if (!S.loaded) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>読み込み中…</h2></div>`;
   if (!items.length) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>まず銘柄を追加しよう</h2>
@@ -687,7 +692,17 @@ async function loadCD(code) {
   try { const r = await fetch(S.detail && S.detail.has(code) ? `data/${code}.json` : `data/d/${code}.json`, { cache: "no-cache" }); S.cd[code] = r.ok ? await r.json() : false; } catch (e) { S.cd[code] = false; }
   analyze(code); render();
 }
-const toB = a => (a || []).map(r => ({ t: r[0], o: r[1], h: r[2], l: r[3], c: r[4], v: r[5] || 0 }));
+function dec(a) {
+  if (!a || Array.isArray(a)) return a || [];
+  if (a._rows) return a._rows;
+  const out = [], t = a.t, p = a.p, v = a.v, vs = a.vs || 1; let tt = 0, pc = 0;
+  for (let i = 0; i < t.length; i++) {
+    tt += t[i]; const c = pc + p[i * 4], o = pc + p[i * 4 + 1], h = Math.max(o, c) + p[i * 4 + 2], l = Math.min(o, c) - p[i * 4 + 3];
+    out.push([tt * 60, o / 10, h / 10, l / 10, c / 10, v[i] * vs]); pc = c;
+  }
+  return (a._rows = out);
+}
+const toB = a => dec(a).map(r => ({ t: r[0], o: r[1], h: r[2], l: r[3], c: r[4], v: r[5] || 0 }));
 const dayK = t => Math.floor((t + JST) / 86400);
 function agg(rows, key) {
   const out = []; let cur = null, ck = null;
@@ -750,8 +765,8 @@ function seriesFor(code) {
   const f = S.cd[code], iv = S.iv;
   const wk = b => Math.floor((dayK(b.t) + 3) / 7), mo = b => { const d = new Date((b.t + JST) * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
   if (iv === "D") return dailyRows(code);
-  if (iv === "W") { if (f && f["1wk"] && f["1wk"].length) return withDaily(toB(f["1wk"]), code, wk); return agg(dailyRows(code), wk); }
-  if (iv === "M") { if (f && f["1mo"] && f["1mo"].length) return withDaily(toB(f["1mo"]), code, mo); return agg(dailyRows(code), mo); }
+  if (iv === "W") { if (f && dec(f["1wk"]).length) return withDaily(toB(f["1wk"]), code, wk); return agg(dailyRows(code), wk); }
+  if (iv === "M") { if (f && dec(f["1mo"]).length) return withDaily(toB(f["1mo"]), code, mo); return agg(dailyRows(code), mo); }
   if (!f) return null;
   const n = +iv;
   if (n === 60) return withSnap(toB(f["60m"]), code, 60);
@@ -857,24 +872,48 @@ function drawCharts(code) {
 }
 function zoomBind(el, redraw, lenF) {
   if (!el) return;
-  const P = new Map(); let z0 = null;
+  const P = new Map(); let z0 = null, hist = [], fling = 0;
   const snap = () => { z0 = { n: Math.min(S.zoom.n, lenF()), end: S.zoom.end, pts: [...P.values()].map(p => ({ ...p })), w: el.clientWidth }; };
-  el.onpointerdown = e => { try { el.setPointerCapture(e.pointerId); } catch (x) {} P.set(e.pointerId, { x: e.clientX, y: e.clientY }); snap(); };
+  const stop = () => { if (fling) cancelAnimationFrame(fling); fling = 0; };
+  el.onpointerdown = e => { stop(); try { el.setPointerCapture(e.pointerId); } catch (x) {} P.set(e.pointerId, { x: e.clientX, y: e.clientY }); hist = [{ x: e.clientX, t: performance.now() }]; snap(); };
   el.onpointermove = e => {
     if (!P.has(e.pointerId) || !z0) return;
     P.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const pts = [...P.values()];
     if (pts.length >= 2 && z0.pts.length >= 2) {
       const d0 = Math.hypot(z0.pts[0].x - z0.pts[1].x, z0.pts[0].y - z0.pts[1].y) || 1, d1 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-      S.zoom.n = Math.round(z0.n * d0 / d1);
+      S.zoom.n = Math.round(z0.n * d0 / d1); hist = [];
     } else if (pts.length === 1 && z0.pts.length === 1) {
       const dx = pts[0].x - z0.pts[0].x; S.zoom.end = z0.end + Math.round(dx / (z0.w / z0.n));
+      hist.push({ x: e.clientX, t: performance.now() }); if (hist.length > 6) hist.shift();
     }
     redraw();
   };
-  const up = e => { P.delete(e.pointerId); snap(); };
+  const up = e => {
+    const single = P.size === 1 && z0 && z0.pts.length === 1;
+    P.delete(e.pointerId);
+    if (single && hist.length >= 2) {
+      const a = hist[0], b = hist[hist.length - 1], dt = b.t - a.t;
+      if (dt > 0 && dt < 200) {
+        const bw = el.clientWidth / Math.max(1, Math.min(S.zoom.n, lenF()));
+        let v = (b.x - a.x) / dt / bw, pos = S.zoom.end, last = performance.now();
+        const step = now => {
+          const d = now - last; last = now; pos += v * d; v *= Math.pow(0.994, d);
+          const ne = Math.max(0, Math.round(pos)); if (ne !== S.zoom.end) { S.zoom.end = ne; redraw(); }
+          if (Math.abs(v) > 0.002 && (pos > 0 || v > 0)) fling = requestAnimationFrame(step); else fling = 0;
+        };
+        fling = requestAnimationFrame(step);
+      }
+    }
+    snap();
+  };
   el.onpointerup = up; el.onpointercancel = up;
-  el.onwheel = e => { e.preventDefault(); S.zoom.n = Math.round(Math.min(S.zoom.n, lenF()) * (e.deltaY > 0 ? 1.15 : 1 / 1.15)); redraw(); };
+  el.onwheel = e => {
+    e.preventDefault();
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { const bw = el.clientWidth / Math.max(1, Math.min(S.zoom.n, lenF())); S.zoom.end = Math.max(0, S.zoom.end - Math.round(e.deltaX / bw)); }
+    else S.zoom.n = Math.round(Math.min(S.zoom.n, lenF()) * (e.deltaY > 0 ? 1.15 : 1 / 1.15));
+    redraw();
+  };
 }
 function ivHTML() {
   return `<div class="ivw"><button type="button" class="ivb" id="ivb" aria-expanded="${!!S.ivOpen}">${esc(ivName(S.iv))} ▾</button></div>`
@@ -937,10 +976,10 @@ function render() {
   const h = location.hash.replace(/^#/, "");
   const v = $("#view");
   const ups = Object.values(S.meta).filter(Boolean).map(m => m.updated).filter(Boolean).sort();
-  $("#upd").textContent = ups.length ? "最終更新 " + new Date(ups[ups.length - 1]).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : (S.loaded ? "" : "読み込み中…");
+  $("#upd").textContent = ups.length ? "最終更新 " + new Date(ups[ups.length - 1]).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Asia/Tokyo" }) : (S.loaded ? "" : "読み込み中…");
   const focusQ = document.activeElement && document.activeElement.id === "q", qv = $("#q") ? $("#q").value : "";
   if (h.startsWith("s") && h.length > 1) { v.innerHTML = detailView(h.slice(1)); drawCharts(h.slice(1)); }
-  else { v.innerHTML = listView(); if ($("#q")) { $("#q").value = qv; if (focusQ) $("#q").focus(); } }
+  else { v.innerHTML = listView(); if ($("#q")) { $("#q").value = qv; if ($("#qx")) $("#qx").hidden = !qv; if (focusQ) $("#q").focus(); } }
   paintLed();
 }
 
@@ -977,6 +1016,7 @@ document.addEventListener("submit", async ev => {
 document.addEventListener("click", async ev => {
   if (!ev.target.closest(".addw") && S.sugOpen) { S.sugOpen = false; updSug(); }
   const t = ev.target.closest("button"); if (!t) return;
+  if (t.id === "qx") { const q = $("#q"); if (q) { q.value = ""; q.focus(); } S.qv = ""; S.sugOpen = false; t.hidden = true; updSug(); return; }
   if (t.dataset.c) { addPick(t.dataset.c); return; }
   if (t.id === "ivb") { S.ivOpen = !S.ivOpen; render(); return; }
   if (t.dataset.iv) { S.iv = t.dataset.iv; S.ivOpen = false; S.zoom = { n: defN(S.iv), end: 0 }; try { localStorage.setItem("t16iv", S.iv); } catch (e) {} render(); return; }
@@ -1076,7 +1116,7 @@ try { S.sort = localStorage.getItem("t16sort") || "add"; } catch (e) {}
 fetch("logo/index.json").then(r => r.json()).then(a => { S.logos = Array.isArray(a) ? Object.fromEntries(a.map(c => [c, "png"])) : a; render(); }).catch(() => {});
 fetch("yomi.json").then(r => r.json()).then(y => { S.yomi = y; if (S.list) S.list.forEach(x => { x.k = null; }); }).catch(() => {});
 fetch("stocks.json").then(r => r.json()).then(a => { if (!Array.isArray(a)) return; S.list = a; S.lmap = new Map(a.map(x => [x[0], x])); if (S.ix) applyIndex(S.ix); else render(); }).catch(() => {});
-document.addEventListener("input", ev => { if (ev.target.id !== "q") return; S.qv = ev.target.value; S.sugOpen = true; updSug(); });
+document.addEventListener("input", ev => { if (ev.target.id !== "q") return; const qx = $("#qx"); if (qx) qx.hidden = !ev.target.value; S.qv = ev.target.value; S.sugOpen = true; updSug(); });
 document.addEventListener("focusin", ev => { if (ev.target.id === "q" && S.qv) { S.sugOpen = true; updSug(); } });
 render();
 setInterval(() => { fetch("data/index.json", { cache: "no-cache" }).then(r => r.json()).then(ix => { if (ix.u !== S.ixu) { S.cd = {}; applyIndex(ix); } }).catch(() => {}); }, 10 * 60e3);

@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Refresh site/stocks.json from JPX's monthly list of listed issues (all TSE Prime/Standard/Growth companies).
+Rows: [code, name, P|S|G, sector33]."""
+import io, json, os, urllib.request
+import xlrd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+URL = "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xls"
+MK = {"プライム": "P", "スタンダード": "S", "グロース": "G"}
+
+
+def main():
+    req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0"})
+    data = urllib.request.urlopen(req, timeout=60).read()
+    sh = xlrd.open_workbook(file_contents=data).sheet_by_index(0)
+    head = [str(c).strip() for c in sh.row_values(0)]
+    ci = {k: head.index(k) for k in ("コード", "銘柄名", "市場・商品区分", "33業種区分")}
+    rows = []
+    for r in range(1, sh.nrows):
+        v = sh.row_values(r)
+        mkt = str(v[ci["市場・商品区分"]])
+        m = next((MK[k] for k in MK if mkt.startswith(k)), None)
+        if not m or "株式" not in mkt:
+            continue
+        code = v[ci["コード"]]
+        code = str(int(code)) if isinstance(code, float) else str(code).strip().upper()
+        sec = str(v[ci["33業種区分"]]).strip()
+        rows.append([code, str(v[ci["銘柄名"]]).strip(), m, "" if sec in ("-", "") else sec])
+    if len(rows) < 3000:
+        raise SystemExit(f"too few rows: {len(rows)}")
+    rows.sort(key=lambda x: x[0])
+    p = os.path.join(ROOT, "site", "stocks.json")
+    old = {x[0] for x in json.load(open(p, encoding="utf-8"))}
+    new = {x[0] for x in rows}
+    print("stocks:", len(rows), "added:", len(new - old), "removed:", len(old - new))
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
+
+
+if __name__ == "__main__":
+    main()

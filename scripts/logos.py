@@ -27,6 +27,33 @@ def main():
             host = urllib.parse.urlparse(b["w"]["value"]).hostname or ""
             if host:
                 site[t] = host[4:] if host.startswith("www.") else host
+    print("websites from Wikidata:", len(site))
+    # fill the rest from Yahoo's company profile (needs a session crumb)
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from live import session
+        op, crumb = session()
+        miss = sorted(codes - set(site))
+
+        def prof(code):
+            for attempt in range(3):
+                try:
+                    url = f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{code}.T?modules=assetProfile&crumb={urllib.parse.quote(crumb)}"
+                    j = json.load(op.open(url, timeout=20))
+                    w = (((j.get("quoteSummary") or {}).get("result") or [{}])[0].get("assetProfile") or {}).get("website") or ""
+                    host = urllib.parse.urlparse(w if "://" in w else "https://" + w).hostname or "" if w else ""
+                    return code, host
+                except Exception:
+                    time.sleep(2 * (attempt + 1))
+            return code, ""
+
+        with ThreadPoolExecutor(6) as ex:
+            for code, host in ex.map(prof, miss):
+                if host:
+                    site[code] = host[4:] if host.startswith("www.") else host
+        print("websites after Yahoo profiles:", len(site))
+    except Exception as e:
+        print("yahoo profile step failed:", e)
     print("websites found:", len(site), "of", len(codes))
     for c in ("8058", "8001", "8031", "7203", "9104"):
         print("  sample", c, site.get(c))
