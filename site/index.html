@@ -28,7 +28,7 @@ button,input{font:inherit;color:inherit}
 .thrst{margin-top:.6rem;padding:.4rem .9rem;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:inherit;font:inherit;cursor:pointer}
 .thrst:disabled{opacity:.4;cursor:default}
 .hbtn{display:flex;align-items:center;gap:10px}
-.infob{width:34px;height:34px;flex:none;border:1.5px solid var(--ink);border-radius:50%;background:var(--card);color:var(--ink);font:italic 700 18px/1 Georgia,"Times New Roman",serif;cursor:pointer;display:grid;place-items:center;padding:0}
+.infob{width:34px;height:34px;flex:none;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0}
 #dlg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px}
 #dlg[hidden]{display:none}
 .dlgs{position:relative;width:min(640px,100%);max-height:92vh;overflow:auto;background:var(--bg,#111);border:1px solid var(--line);border-radius:16px;padding:16px 16px 20px;box-shadow:0 10px 40px rgba(0,0,0,.5);font-size:14px;line-height:1.6}
@@ -37,6 +37,9 @@ button,input{font:inherit;color:inherit}
 .dlgx{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;line-height:1;cursor:pointer}
 html.noscr{overflow:hidden}
 html[lang=en] .rt{margin-left:.35em}
+.ru .use{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.ru .use input{width:18px;height:18px;margin:0;accent-color:#3ecfb2;cursor:pointer}
+.ru.off,.thr.off{opacity:.42}
 </style>
 </head>
 <body>
@@ -68,7 +71,7 @@ html[lang=en] .rt{margin-left:.35em}
 <div class="wrap">
 <header class="top">
   <h1>16 Indicators</h1>
-  <div class="trc"><div class="hbtn"><button type="button" id="info" class="infob" aria-label="判定ルールと設定" title="判定ルールと設定">i</button><button type="button" id="lang" class="langb" data-notr>English</button></div><div class="upd" id="upd">読み込み中…</div></div>
+  <div class="trc"><div class="hbtn"><button type="button" id="info" class="infob" aria-label="判定ルールと設定" title="判定ルールと設定"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button type="button" id="lang" class="langb" data-notr>English</button></div><div class="upd" id="upd">読み込み中…</div></div>
 </header>
 <main id="view"></main>
 </div>
@@ -409,6 +412,12 @@ const T16 = (() => {
     TH = { ...DEF }; for (const k in DEF) if (o && isFinite(o[k]) && o[k] !== null && o[k] !== "") TH[k] = +o[k];
     try { const d = {}; for (const k in DEF) if (TH[k] !== DEF[k]) d[k] = TH[k]; Object.keys(d).length ? localStorage.setItem("t16th", JSON.stringify(d)) : localStorage.removeItem("t16th"); } catch (e) {}
   }
+  let OFF = new Set();
+  try { OFF = new Set(JSON.parse(localStorage.getItem("t16off") || "[]").filter(i => i >= 0 && i < 16)); } catch (e) {}
+  function setOff(a) {
+    OFF = new Set(a); if (OFF.size >= 16) OFF = new Set();
+    try { OFF.size ? localStorage.setItem("t16off", JSON.stringify([...OFF])) : localStorage.removeItem("t16off"); } catch (e) {}
+  }
   const sgn = v => v > 0 ? "+" + v : v < 0 ? "−" + (-v) : "0";
   window.T16DYN = window.T16DYN || {};
   function rules() {
@@ -517,10 +526,10 @@ const T16 = (() => {
     return { res: lv.filter(v => v[1] > c).sort((p, q) => p[1] - q[1]).slice(0, 5), sup: lv.filter(v => v[1] <= c).sort((p, q) => q[1] - p[1]).slice(0, 5) };
   }
   function analyze(bars) {
-    const x = compute(bars), rows = judge(x);
+    const x = compute(bars), rows = judge(x).filter((r, i) => !OFF.has(i));
     return { x, rows, ov: overall(rows), trend: trend(x), lv: levels(x) };
   }
-  return { parseRow, checkBars, analyze, compute, judge, overall, trend, levels, isTradingDay, nextTradingDays, fd, fp, NAMES, rules, DEF, setTH, getTH: () => ({ ...TH }) };
+  return { parseRow, checkBars, analyze, compute, judge, overall, trend, levels, isTradingDay, nextTradingDays, fd, fp, NAMES, rules, DEF, setTH, getTH: () => ({ ...TH }), getOff: () => [...OFF], setOff };
 })();
 
 
@@ -740,17 +749,21 @@ Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側�
   "以上で買い": "or more: Buy", "以下で売り": "or less: Sell", "%以上で売り": "% or more: Sell", "%以下で買い": "% or less: Buy", "%以上で買い": "% or more: Buy", "%以下で売り": "% or less: Sell",
   "以上で判定": "or more to judge", "以上で「優勢」": "or more: Strong", "スコア": "Score", "総合": "Overall", "基準値を変える": "Change thresholds",
   "初期値に戻す": "Reset to defaults", "（変更あり）": " (customized)", "数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。": "Changes apply to every stock right away (saved on this device)." });
+function useNote(n) {
+  const j = `チェックを外した指標は、ランプと総合スコアから外れます（使用中 ${n}/16）。`;
+  window.T16DYN[j] = `Unchecked indicators are left out of the lamps and the overall score (${n}/16 in use).`; return j;
+}
 function rulesBox() {
-  const th = T16.getTH(), dirty = Object.keys(T16.DEF).some(k => th[k] !== T16.DEF[k]), rs = T16.rules();
+  const th = T16.getTH(), off = new Set(T16.getOff()), dirty = off.size > 0 || Object.keys(T16.DEF).some(k => th[k] !== T16.DEF[k]), rs = T16.rules();
   const inp = k => `<input type="number" inputmode="decimal" step="any" class="thi${th[k] !== T16.DEF[k] ? " chg" : ""}" data-th="${k}" value="${th[k]}">`;
-  return `<h3 class="dlgh">判定ルールと設定${dirty ? "<span class=\"chgm\">（変更あり）</span>" : ""}</h3><div class="rl">${T16.NAMES.map((n, i) => `<div><b>${n}</b>（${esc(rs.R[i][0])}）<span class="rt">${esc(rs.R[i][1])}</span></div>`).join("")}
+  return `<h3 class="dlgh">判定ルールと設定${dirty ? "<span class=\"chgm\">（変更あり）</span>" : ""}</h3><div class="rl"><p class="note usen">${useNote(16 - off.size)}</p>${T16.NAMES.map((n, i) => `<div class="ru${off.has(i) ? " off" : ""}"><label class="use"><input type="checkbox" data-use="${i}"${off.has(i) ? "" : " checked"}><b>${n}</b></label>（${esc(rs.R[i][0])}）<span class="rt">${esc(rs.R[i][1])}</span></div>`).join("")}
   <div>${rs.ov}</div>
   <div class="thbox"><h4>基準値を変える</h4><p class="note">数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。</p>
-  ${TH_UI.map(([i, fs]) => `<div class="thr"><b>${i < 0 ? "総合" : T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
+  ${TH_UI.map(([i, fs]) => `<div class="thr${off.has(i) ? " off" : ""}"><b>${i < 0 ? "総合" : T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
   <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>初期値に戻す</button></div></div>`;
 }
-function applyTH(o) {
-  T16.setTH(o);
+function applyTH(o, use) {
+  T16.setTH(o); if (use) T16.setOff(use);
   for (const c of Object.keys(S.res)) analyze(c);
   render(); drawRules();
 }
@@ -776,7 +789,13 @@ document.addEventListener("change", e => {
   o[el.dataset.th] = v === "" || !isFinite(+v) ? T16.DEF[el.dataset.th] : +v;
   applyTH(o);
 });
-document.addEventListener("click", e => { if (e.target.closest("#threset")) applyTH({}); });
+document.addEventListener("click", e => { if (e.target.closest("#threset")) applyTH({}, []); });
+document.addEventListener("change", e => {
+  if (!e.target.matches || !e.target.matches("input[data-use]")) return;
+  const off = [...document.querySelectorAll("input[data-use]")].filter(c => !c.checked).map(c => +c.dataset.use);
+  if (off.length >= 16) { e.target.checked = true; return; }
+  applyTH(T16.getTH(), off);
+});
 
 const IVS = [["1", "1分足"], ["2", "2分足"], ["3", "3分足"], ["4", "4分足"], ["5", "5分足"], ["10", "10分足"], ["15", "15分足"], ["30", "30分足"], ["60", "60分足"], ["D", "日足"], ["W", "週足"], ["M", "月足"]];
 const ivName = k => (IVS.find(v => v[0] === k) || IVS[9])[1];
