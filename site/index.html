@@ -40,6 +40,8 @@ html[lang=en] .rt{margin-left:.35em}
 .ru .use{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .ru .use input{width:18px;height:18px;margin:0;accent-color:#3ecfb2;cursor:pointer}
 .ru.off,.thr.off{opacity:.42}
+@keyframes flashc{0%,100%{box-shadow:inset 0 0 0 0 rgba(255,217,112,0)}20%,60%{box-shadow:inset 0 0 0 3px rgba(255,217,112,.95)}}
+.card.flash{animation:flashc 2s ease}
 </style>
 </head>
 <body>
@@ -614,7 +616,7 @@ function updSug() { const el = $("#sug"); if (el) el.innerHTML = sugHTML(); }
 async function addPick(code) {
   const x = S.lmap && S.lmap.get(code); if (!x) return;
   if (!S.meta[code]) { say(`「${x[1]}」はまだ対応していない銘柄です（対応しているのは${Object.keys(S.meta).length}銘柄）`, true); return; }
-  if (S.items.some(i => i.code === code)) { say(`注 : ${x[1]}(${code})はもう登録されています。`, true); return; }
+  if (S.items.some(i => i.code === code)) { say(`注 : ${x[1]}(${code})はもう登録されています。`, true); jumpTo(code); return; }
   const items = [...S.items, { id: "i" + Date.now().toString(36), q: code, code, name: x[1], added: new Date().toISOString() }];
   if (await saveItems(items)) { S.qv = ""; S.sugOpen = false; if ($("#q")) $("#q").value = ""; if ($("#qx")) $("#qx").hidden = true; updSug(); say(`注 : ${x[1]}(${code})を追加しました。`); }
 }
@@ -752,6 +754,15 @@ Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側�
 function useNote(n) {
   const j = `チェックを外した指標は、ランプと総合スコアから外れます（使用中 ${n}/16）。`;
   window.T16DYN[j] = `Unchecked indicators are left out of the lamps and the overall score (${n}/16 in use).`; return j;
+}
+function jumpTo(code) {
+  setTimeout(() => {
+    const c = document.querySelector(`.card[data-h="s${CSS.escape(code)}"]`); if (!c) return;
+    const row = c.closest(".row,li") || c;
+    row.scrollIntoView({ behavior: "smooth", block: "center" });
+    c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
+    setTimeout(() => c.classList.remove("flash"), 2200);
+  }, 50);
 }
 function rulesBox() {
   const th = T16.getTH(), off = new Set(T16.getOff()), dirty = off.size > 0 || Object.keys(T16.DEF).some(k => th[k] !== T16.DEF[k]), rs = T16.rules();
