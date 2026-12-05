@@ -67,12 +67,30 @@ def main():
         git("config", k, v, cwd=wt)
     op, crumb = session()
     n = 0; fails = 0
+    hist = {}  # code -> [[quote_time, price, cum_volume], ...] for today
+    day = None; last_flush = 0
+    os.makedirs(os.path.join(wt, "m"), exist_ok=True)
     while datetime.datetime.now(JST).strftime("%H%M") < end:
         t0 = time.time()
         try:
             q = quotes(op, crumb, codes)
             if len(q) < len(codes) * 0.3:
                 raise RuntimeError(f"only {len(q)} quotes")
+            today = datetime.datetime.now(JST).strftime("%Y-%m-%d")
+            if today != day:
+                hist = {}; day = today
+            for c, v in q.items():
+                if datetime.datetime.fromtimestamp(v[0], JST).strftime("%Y-%m-%d") != today:
+                    continue
+                h = hist.setdefault(c, [])
+                if not h or h[-1][0] != v[0]:
+                    h.append([v[0], v[4], v[5]])
+            if time.time() - last_flush >= 300 or datetime.datetime.now(JST).strftime("%H%M") >= end:
+                for c, h in hist.items():
+                    with open(os.path.join(wt, "m", f"{c}.json"), "w") as f:
+                        json.dump({"d": today, "s": h}, f, separators=(",", ":"))
+                git("add", "m", cwd=wt)
+                last_flush = time.time()
             with open(os.path.join(wt, "live.json"), "w") as f:
                 json.dump({"t": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "q": q}, f, separators=(",", ":"))
             git("add", "live.json", cwd=wt)
@@ -91,6 +109,16 @@ def main():
             if fails > 30:
                 raise SystemExit("too many errors")
         time.sleep(max(5, 60 - (time.time() - t0)))
+    try:
+        for c, h in hist.items():
+            with open(os.path.join(wt, "m", f"{c}.json"), "w") as f:
+                json.dump({"d": day, "s": h}, f, separators=(",", ":"))
+        if hist:
+            git("add", "m", cwd=wt)
+            git("commit", "-q", "--amend", "-m", "live", cwd=wt)
+            git("push", "-q", "-f", "origin", "HEAD:live", cwd=wt)
+    except Exception as e:
+        print("final flush error:", e)
     print("done", n, "pushes")
 
 

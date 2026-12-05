@@ -11,6 +11,7 @@ DIR = os.path.join(ROOT, "cache", "all")
 JST = 9 * 3600
 lock = threading.Lock()
 pause = [0.0]
+NAMES = {}
 
 
 def r2(x):
@@ -32,6 +33,10 @@ def fetch(code, iv="1d", rg="2y"):
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=30) as r:
                 res = json.load(r)["chart"]["result"][0]
+            m = res.get("meta") or {}
+            nm = (m.get("longName") or m.get("shortName") or "").strip()
+            if nm:
+                NAMES[code] = nm
             q = res["indicators"]["quote"][0]; rows = []
             for i, t in enumerate(res.get("timestamp") or []):
                 v = [q[k][i] for k in ("open", "high", "low", "close", "volume")]
@@ -120,6 +125,8 @@ def main():
     meta = {"u": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "asof": f"{d.month}/{d.day} 終値", "n": len(codes) - len(miss), "miss": sorted(miss),
             "mcap": mcap, "tv": tv}
+    with open(os.path.join(DIR, "_en.json"), "w", encoding="utf-8") as f:
+        json.dump(NAMES, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     with open(os.path.join(DIR, "_meta.json"), "w") as f:
         json.dump(meta, f, separators=(",", ":"))
     print("done", meta["n"], "ok,", len(miss), "missing", f"{time.time() - t0:.0f}s")

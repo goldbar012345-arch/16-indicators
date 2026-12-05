@@ -186,6 +186,9 @@ details div{padding:4px 0;border-top:1px solid var(--line)}
 .langb{min-height:34px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}
 html[lang=en] .ind div{grid-template-columns:7.2em 4.6em 1fr}
 html[lang=en] .sig{width:4.4em}
+/* 見出しと数値の列をそろえる */
+.card .r1,.lh{grid-template-columns:minmax(0,1fr) auto 5.6rem}
+.card .px{text-align:right}
 </style>
 <script>
 /* tech16 計算エンジン（Python版 tech16.py の移植） */
@@ -534,8 +537,8 @@ function sugs(q) {
   for (const x of S.list) {
     const n = x.n || (x.n = nz(x[1]));
     if (x[0].toLowerCase().startsWith(q)) a.push(x);
-    else if (n.startsWith(q) || (kana && kanaKeys(x).some(k => k.startsWith(qk)))) b.push(x);
-    else if (n.includes(q) || (kana && qk.length > 1 && kanaKeys(x).some(k => k.includes(qk)))) c.push(x);
+    else if (n.startsWith(q) || (kana && kanaKeys(x).some(k => k.startsWith(qk))) || (window.T16EN && window.T16EN[x[0]] && nz(window.T16EN[x[0]]).startsWith(q))) b.push(x);
+    else if (n.includes(q) || (kana && qk.length > 1 && kanaKeys(x).some(k => k.includes(qk))) || (q.length > 1 && window.T16EN && window.T16EN[x[0]] && nz(window.T16EN[x[0]]).includes(q))) c.push(x);
   }
   return [...a, ...b, ...c].slice(0, 8);
 }
@@ -699,15 +702,57 @@ function dailyRows(code) {
   for (const b of db) { const t = Date.parse(b.d + "T09:00:00+09:00") / 1000; const nb = { t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }; if (dayK(t) > last) rows.push(nb); else if (dayK(t) === last && rows.length) rows[rows.length - 1] = nb; }
   return rows;
 }
+// 1分ごとの株価スナップショット（liveブランチ）から当日の1分足を作る
+S.snap = {};
+function snapBars(code) {
+  const s = S.snap[code]; if (!s || !s.length) return [];
+  const out = []; let prev = null;
+  for (const [t, p, cv] of s) {
+    const m = Math.floor(t / 60) * 60, o = prev ? prev[1] : p, v = prev ? Math.max(0, cv - prev[2]) : 0;
+    const last = out[out.length - 1];
+    if (last && last.t === m) { last.h = Math.max(last.h, p); last.l = Math.min(last.l, p); last.c = p; last.v += v; }
+    else out.push({ t: m, o, h: Math.max(o, p), l: Math.min(o, p), c: p, v });
+    prev = [t, p, cv];
+  }
+  return out;
+}
+function addSnap(code, rows) {
+  const a = S.snap[code] || (S.snap[code] = []), seen = new Set(a.map(r => r[0]));
+  for (const r of rows) if (!seen.has(r[0])) a.push(r);
+  a.sort((x, y) => x[0] - y[0]);
+}
+async function loadSnap(code) {
+  if (!code || S.snapLoaded === code + (S.liveSha || "")) return;
+  S.snapLoaded = code + (S.liveSha || ""); S.snap[code] = S.snap[code] || [];
+  try {
+    const r = await fetch(S.liveSha ? `https://raw.githubusercontent.com/${GH}/${S.liveSha}/m/${code}.json` : `https://raw.githubusercontent.com/${GH}/live/m/${code}.json`);
+    if (!r.ok) return;
+    const j = await r.json(); if (j && Array.isArray(j.s)) { addSnap(code, j.s); if (location.hash === "#s" + code) drawCharts(code); }
+  } catch (e) {}
+}
+const bucketKey = mins => b => Math.floor((b.t + JST) / (60 * mins));
+function withSnap(base, code, mins) {
+  const sb = snapBars(code); if (!sb.length) return base;
+  const k = bucketKey(mins), ext = mins === 1 ? sb : agg(sb, k);
+  const lastK = base.length ? k(base[base.length - 1]) : -1;
+  return base.concat(ext.filter(b => k(b) > lastK).map(b => ({ ...b, t: k(b) * 60 * mins - JST })));
+}
+function withDaily(base, code, key) {
+  const dr = dailyRows(code); if (!dr.length) return base;
+  const lastK = key(dr[dr.length - 1]);
+  const cur = agg(dr.filter(b => key(b) === lastK), key);
+  return base.filter(b => key(b) < lastK).concat(cur);
+}
 function seriesFor(code) {
   const f = S.cd[code], iv = S.iv;
+  const wk = b => Math.floor((dayK(b.t) + 3) / 7), mo = b => { const d = new Date((b.t + JST) * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
   if (iv === "D") return dailyRows(code);
-  if (iv === "W") { if (f && f["1wk"] && f["1wk"].length) return toB(f["1wk"]); return agg(dailyRows(code), b => Math.floor((dayK(b.t) + 3) / 7)); }
-  if (iv === "M") { if (f && f["1mo"] && f["1mo"].length) return toB(f["1mo"]); return agg(dailyRows(code), b => { const d = new Date((b.t + JST) * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }); }
+  if (iv === "W") { if (f && f["1wk"] && f["1wk"].length) return withDaily(toB(f["1wk"]), code, wk); return agg(dailyRows(code), wk); }
+  if (iv === "M") { if (f && f["1mo"] && f["1mo"].length) return withDaily(toB(f["1mo"]), code, mo); return agg(dailyRows(code), mo); }
   if (!f) return null;
   const n = +iv;
-  if (n === 60) return toB(f["60m"]);
-  const base = n % 5 === 0 ? toB(f["5m"]) : toB(f["1m"]);
+  if (n === 60) return withSnap(toB(f["60m"]), code, 60);
+  const base = n % 5 === 0 ? withSnap(toB(f["5m"]), code, 5) : withSnap(toB(f["1m"]), code, 1);
   if (n === 1 || n === 5) return base;
   return agg(base, b => dayK(b.t) * 10000 + Math.floor(Math.floor(((b.t + JST) % 86400) / 60) / n));
 }
@@ -1023,7 +1068,7 @@ document.addEventListener("click", ev => {
   const ow = document.querySelector(".sw.open");
   if (ow && !LP.just && !ev.target.closest(".swdel")) { ev.preventDefault(); ev.stopPropagation(); ow.classList.remove("open"); S.openK = null; return; }
   if (LP.just && ev.target.closest(".card")) { ev.preventDefault(); ev.stopPropagation(); LP.just = false; } }, true);
-addEventListener("hashchange", () => { S.confirmDel = false; S.ivOpen = false; S.zoom = { n: defN(S.iv), end: 0 }; render(); scrollTo(0, 0); });
+addEventListener("hashchange", () => { if (location.hash.startsWith("#s")) loadSnap(location.hash.slice(2)); S.confirmDel = false; S.ivOpen = false; S.zoom = { n: defN(S.iv), end: 0 }; render(); scrollTo(0, 0); });
 try { S.sort = localStorage.getItem("t16sort") || "add"; } catch (e) {}
 fetch("logo/index.json").then(r => r.json()).then(a => { S.logos = Array.isArray(a) ? Object.fromEntries(a.map(c => [c, "png"])) : a; render(); }).catch(() => {});
 fetch("yomi.json").then(r => r.json()).then(y => { S.yomi = y; if (S.list) S.list.forEach(x => { x.k = null; }); }).catch(() => {});
@@ -1044,8 +1089,10 @@ async function pollLive() {
     const j = await r.json(); if (!j || !j.q) return;
     if (S.live && S.live.t >= j.t) return;
     S.live = j; S.liveSha = sha;
+    for (const [c, q] of Object.entries(j.q)) if (S.snap[c]) addSnap(c, [[q[0], q[4], q[5]]]);
     for (const c of Object.keys(S.cd)) if (S.cd[c]) analyze(c);
     render();
+    const hc = location.hash.startsWith("#s") ? location.hash.slice(2) : ""; if (hc) loadSnap(hc);
   } catch (e) {}
 }
 setInterval(pollLive, 60e3);
@@ -1282,13 +1329,33 @@ function applyIndex(ix) {
     ph();
     return s;
   }
-  window.T16TR = t => lang === "en" ? tr(String(t)) : t;
+  let JP2EN = {};
+  const shortEn = n => n.replace(/,?\s*(Co\.,\s*Ltd\.|Co\.,Ltd\.|Co\. Ltd\.|Ltd\.|Inc\.)$/i, "").trim();
+  window.T16EN = {};
+  async function loadEn() {
+    try {
+      const [en, list] = await Promise.all([fetch("data/en.json").then(r => r.json()), fetch("stocks.json").then(r => r.json())]);
+      for (const [c, n] of Object.entries(en)) window.T16EN[c] = shortEn(n);
+      for (const x of list) if (window.T16EN[x[0]]) JP2EN[x[1]] = window.T16EN[x[0]];
+      walk(document.body);
+    } catch (e) {}
+  }
+  window.T16TR = t => lang === "en" ? tr(String(t).replace(/^注 : (.+?)(?=\(|を|は)/, (m, n) => "注 : " + (JP2EN[n] || n))) : t;
   const orig = new WeakMap();
   function walk(root) {
     if (lang !== "en") return;
-    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest("[data-notr],script,style,.nm") || n.parentElement.matches(".dh h2,.sg") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => !n.parentElement || n.parentElement.closest("[data-notr],script,style") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     const ns = []; while (w.nextNode()) ns.push(w.currentNode);
-    for (const n of ns) { const v = n.nodeValue; if (!JP.test(v)) continue; const t = tr(v); if (t !== v) { orig.set(n, v); n.nodeValue = t; } }
+    for (const n of ns) {
+      const v = n.nodeValue; if (!JP.test(v)) continue;
+      const pe = n.parentElement;
+      if (pe.closest(".nm") || pe.matches(".dh h2,.sg,.del span")) {
+        const k = v.trim(), e = JP2EN[k];
+        if (e) n.nodeValue = v.replace(k, e);
+        else if (pe.matches(".del span")) { const m = v.match(/^(.+)をリストから外しますか？$/); if (m) n.nodeValue = `Remove ${JP2EN[m[1]] || m[1]} from your list?`; }
+        continue;
+      }
+      const t = tr(v); if (t !== v) { orig.set(n, v); n.nodeValue = t; } }
     const q = document.getElementById("q"); if (q && JP.test(q.placeholder)) q.placeholder = tr(q.placeholder);
   }
   let busy = false;
@@ -1297,12 +1364,12 @@ function applyIndex(ix) {
     lang = l; try { localStorage.setItem(KEY, l); } catch (e) {}
     document.documentElement.lang = l;
     const b = document.getElementById("lang"); if (b) { b.textContent = l === "en" ? "日本語" : "English"; b.setAttribute("aria-label", l === "en" ? "日本語に切り替え" : "Switch to English"); }
-    if (l === "en") walk(document.body); else location.reload();
+    if (l === "en") { walk(document.body); loadEn(); } else location.reload();
   }
   document.addEventListener("click", e => { if (e.target.closest("#lang")) setLang(lang === "en" ? "ja" : "en"); });
   mo.observe(document.body, { subtree: true, childList: true, characterData: true });
   const b = document.getElementById("lang"); if (b) b.textContent = lang === "en" ? "日本語" : "English";
-  if (lang === "en") { document.documentElement.lang = "en"; walk(document.body); }
+  if (lang === "en") { document.documentElement.lang = "en"; walk(document.body); loadEn(); }
 })();
 </script>
 </body>
