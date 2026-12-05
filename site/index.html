@@ -587,20 +587,20 @@ const foot = () => "";
 
 function detailView(key) {
   const it = S.items.find(i => i.code === key || i.id === key);
-  if (!it) return `<a class="back" href="#">← 一覧へ</a><div class="empty"><h2>この銘柄はリストにありません</h2></div>`;
+  if (!it) return `<a class="back" href="#">← 一覧へ</a><div class="msg" id="msg"></div><div class="empty"><h2>この銘柄はリストにありません</h2></div>`;
   const code = it.code, r = code && S.res[code], meta = code && S.meta[code];
   const name = esc(it.name || (meta && meta.name) || it.q);
   const delBox = `<div class="del">${S.confirmDel ? `<span>${name}をリストから外しますか？</span><button class="danger" id="delok">外す</button><button id="delno">やめる</button>` : `<button id="delb">リストから外す</button>`}</div>`;
-  if (!r || r.short !== undefined || r.err) return `<a class="back" href="#">← 一覧へ</a><div class="dh"><h2>${name}</h2></div>
+  if (!r || r.short !== undefined || r.err) return `<a class="back" href="#">← 一覧へ</a><div class="msg" id="msg"></div><div class="dh"><h2>${name}</h2></div>
     <div class="empty">${r && r.err ? esc(r.err) : `まだ判定に必要な株価がそろっていません。`}</div>
-    <div class="ref">${updArea(code || "all", "この銘柄を更新", `16指標アプリの${code || it.q}を更新して`)}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}<div class="msg" id="msg"></div>${delBox}`;
+    <div class="ref">${updArea(code || "all", "この銘柄を更新", `16指標アプリの${code || it.q}を更新して`)}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}${delBox}`;
   const x = r.x, T = x.T, c = x.C[T], pc = x.C[T - 1], ch = c - pc, up = ch >= 0;
   const pcls = r.ov.sc > 0 ? "b" : r.ov.sc < 0 ? "s" : "n";
   const f0 = x.fut[0], f1 = x.fut[24];
   const cloud = f => `${fp(Math.min(f[1], f[2]))}〜${fp(Math.max(f[1], f[2]))}（${f[1] >= f[2] ? "陽雲" : "陰雲"}）`;
-  return `<a class="back" href="#">← 一覧へ</a>
+  return `<a class="back" href="#">← 一覧へ</a><div class="msg" id="msg"></div>
   <div class="dh"><h2>${name}<span class="cd">${esc(code)}${mkt(code)}</span></h2><div><div class="big ${up ? "u" : "d"}">${fp(c)}</div><div class="chg ${up ? "u" : "d"}">${sgn(ch)}（${(ch / pc * 100).toFixed(2)}%）</div></div></div>
-  <div class="ref"><span class="note">${r.live ? "途中経過・" : ""}${esc((meta && meta.asof) || fd(x.D[T]) + " 終値")}</span>${updArea(code, "この銘柄を更新", `16指標アプリの${code}を更新して`)}</div>${progInfo() ? progHTML() : `<div class="note">${statusNote()}</div>`}<div class="msg" id="msg"></div>
+  <div class="ref"><span class="note">${r.live ? "途中経過・" : ""}${esc((meta && meta.asof) || fd(x.D[T]) + " 終値")}</span>${updArea(code, "この銘柄を更新", `16指標アプリの${code}を更新して`)}</div>${progInfo() ? progHTML() : `<div class="note">${statusNote()}</div>`}
   ${holeWarn(code)}${r.bad.length ? `<div class="warn">四本値に不整合がある日があります（${r.bad.map(fd).join("、")}）。</div>` : ""}
   <div class="sum"><span class="lbl">${esc(r.ov.label)}</span><span class="pill ${pcls}">スコア ${r.ov.sc > 0 ? "+" : ""}${r.ov.sc}</span><span class="note">買い${r.ov.b}・売り${r.ov.s}・中立${r.ov.n}</span></div>
   <div class="lamps" role="img" aria-label="16指標のランプ">${r.rows.map(z => `<i class="${cls(z[1])}"></i>`).join("")}</div>
