@@ -32,8 +32,9 @@ button,input{font:inherit;color:inherit}
 .msg{font-size:13px;color:var(--mute);min-height:20px;margin:0 2px 8px}
 .msg.err{color:var(--up)}
 .msg:empty{display:none}
-.led{position:relative;height:36px;overflow:hidden;border-radius:6px;border:1px solid #2b2b2b;background:#070707 radial-gradient(#1d1d1d 1px,transparent 1.3px) 0 0/4px 4px}
+.led{position:relative;margin-top:12px;height:36px;overflow:hidden;border-radius:6px;border:1px solid #2b2b2b;background:#070707 radial-gradient(#1d1d1d 1px,transparent 1.3px) 0 0/4px 4px}
 .led span{position:absolute;left:0;top:0;line-height:36px;white-space:nowrap;padding-left:100%;color:#ff3b2f;font-weight:700;font-size:16px;letter-spacing:.1em;text-shadow:0 0 6px rgba(255,59,47,.75);animation:led linear 2 both}
+.led .hw{letter-spacing:0;font-variant-numeric:normal;font-feature-settings:normal}
 @keyframes led{from{transform:translateX(0)}to{transform:translateX(-100%)}}
 @media (prefers-reduced-motion:reduce){.led span{padding-left:12px;position:static;display:block}}
 .addw{position:relative}
@@ -117,7 +118,7 @@ button.rbtn[disabled]{opacity:.6;cursor:default}
 .dh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:4px 0 8px}
 .dh h2{margin:0;font-size:26px;line-height:1.15}
 .big{font-size:32px;font-weight:700;line-height:1.05;text-align:right;white-space:nowrap}
-.dh>div:last-child{text-align:right}
+.dh>div:last-child{text-align:right;flex:none}
 .sum{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
 .sum .lbl{font-size:20px;font-weight:700}
 .fig{position:relative;height:340px;background:#1d2470;border-radius:6px;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none}
@@ -587,18 +588,18 @@ const foot = () => "";
 
 function detailView(key) {
   const it = S.items.find(i => i.code === key || i.id === key);
-  if (!it) return `<a class="back" href="#">← 一覧へ</a><div class="msg" id="msg"></div><div class="empty"><h2>この銘柄はリストにありません</h2></div>`;
+  if (!it) return `<div class="msg" id="msg"></div><a class="back" href="#">← 一覧へ</a><div class="empty"><h2>この銘柄はリストにありません</h2></div>`;
   const code = it.code, r = code && S.res[code], meta = code && S.meta[code];
   const name = esc(it.name || (meta && meta.name) || it.q);
   const delBox = `<div class="del">${S.confirmDel ? `<span>${name}をリストから外しますか？</span><button class="danger" id="delok">外す</button><button id="delno">やめる</button>` : `<button id="delb">リストから外す</button>`}</div>`;
-  if (!r || r.short !== undefined || r.err) return `<a class="back" href="#">← 一覧へ</a><div class="msg" id="msg"></div><div class="dh"><h2>${name}</h2></div>
+  if (!r || r.short !== undefined || r.err) return `<div class="msg" id="msg"></div><a class="back" href="#">← 一覧へ</a><div class="dh"><h2>${name}</h2></div>
     <div class="empty">${r && r.err ? esc(r.err) : `まだ判定に必要な株価がそろっていません。`}</div>
     <div class="ref">${updArea(code || "all", "この銘柄を更新", `16指標アプリの${code || it.q}を更新して`)}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}${delBox}`;
   const x = r.x, T = x.T, c = x.C[T], pc = x.C[T - 1], ch = c - pc, up = ch >= 0;
   const pcls = r.ov.sc > 0 ? "b" : r.ov.sc < 0 ? "s" : "n";
   const f0 = x.fut[0], f1 = x.fut[24];
   const cloud = f => `${fp(Math.min(f[1], f[2]))}〜${fp(Math.max(f[1], f[2]))}（${f[1] >= f[2] ? "陽雲" : "陰雲"}）`;
-  return `<a class="back" href="#">← 一覧へ</a><div class="msg" id="msg"></div>
+  return `<div class="msg" id="msg"></div><a class="back" href="#">← 一覧へ</a>
   <div class="dh"><h2>${name}<span class="cd">${esc(code)}${mkt(code)}</span></h2><div><div class="big ${up ? "u" : "d"}">${fp(c)}</div><div class="chg ${up ? "u" : "d"}">${sgn(ch)}（${(ch / pc * 100).toFixed(2)}%）</div></div></div>
   <div class="ref"><span class="note">${r.live ? "途中経過・" : ""}${esc((meta && meta.asof) || fd(x.D[T]) + " 終値")}</span>${updArea(code, "この銘柄を更新", `16指標アプリの${code}を更新して`)}</div>${progInfo() ? progHTML() : `<div class="note">${statusNote()}</div>`}
   ${holeWarn(code)}${r.bad.length ? `<div class="warn">四本値に不整合がある日があります（${r.bad.map(fd).join("、")}）。</div>` : ""}
@@ -852,13 +853,14 @@ function render() {
   paintLed();
 }
 
+const delMsg = (it, k) => { const nm = (it && (it.name || (it.code && S.meta[it.code] && S.meta[it.code].name) || it.q)) || k, c = (it && it.code) || ""; return `注 : ${nm}${c && c !== nm ? `(${c})` : ""}を削除しました。`; };
 function say(t, err) { S.led = { t, at: Date.now(), dur: Math.max(6, (t.length * 17 + 360) / 90) }; paintLed(); }
 function paintLed() {
   const m = $("#msg"); if (!m) return;
   const L = S.led, el = L ? (Date.now() - L.at) / 1000 : 1e9;
   if (!L || el >= L.dur * 2) { m.innerHTML = ""; S.led = null; return; }
   m.className = "msg";
-  m.innerHTML = `<div class="led" role="status"><span style="animation-duration:${L.dur.toFixed(2)}s;animation-delay:${(-el).toFixed(2)}s">${esc(L.t)}</span></div>`;
+  m.innerHTML = `<div class="led" role="status"><span style="animation-duration:${L.dur.toFixed(2)}s;animation-delay:${(-el).toFixed(2)}s">${esc(L.t).replace(/[\x21-\x7e]+/g, m => `<b class="hw">${m}</b>`)}</span></div>`;
   m.querySelector("span").addEventListener("animationend", () => { S.led = null; m.innerHTML = ""; });
 }
 
@@ -890,7 +892,7 @@ document.addEventListener("click", async ev => {
   if (t.dataset.del) {
     const k = t.dataset.del, it = S.items.find(i => i.code === k || i.id === k);
     S.openK = null;
-    if (await saveItems(S.items.filter(i => i.code !== k && i.id !== k))) say(`「${(it && (it.name || it.q)) || k}」を削除しました`);
+    if (await saveItems(S.items.filter(i => i.code !== k && i.id !== k))) say(delMsg(it, k));
     return;
   }
   if (t.dataset.sort) { S.sort = t.dataset.sort; try { localStorage.setItem("t16sort", S.sort); } catch (e) {} render(); }
@@ -900,7 +902,8 @@ document.addEventListener("click", async ev => {
     const key = location.hash.slice(2);
     const items = S.items.filter(i => i.code !== key && i.id !== key);
     S.confirmDel = false;
-    if (await saveItems(items)) location.hash = "";
+    const it = S.items.find(i => i.code === key || i.id === key);
+    if (await saveItems(items)) { location.hash = ""; say(delMsg(it, key)); }
   }
 });
 const LP = { t: null, el: null, on: false, just: false };
