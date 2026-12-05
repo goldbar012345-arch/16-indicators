@@ -1614,8 +1614,15 @@ function applyIndex(ix) {
 </script>
 <script type="module">
 // 銘柄ごとの掲示板（Googleログイン・Firebase）。設定は FB_CONFIG に入れる
-const FB_CONFIG = null;
-const FB_VER = "13.4.0";
+const FB_CONFIG = {
+  apiKey: "AIzaSyBJy_h8zdA0n7WI11-00DaGaXY4EFDwq2w",
+  authDomain: "indicators-85aa5.firebaseapp.com",
+  projectId: "indicators-85aa5",
+  storageBucket: "indicators-85aa5.firebasestorage.app",
+  messagingSenderId: "920446264173",
+  appId: "1:920446264173:web:0992132103043b11baf064"
+};
+const FB_VERS = ["13.4.0", "12.6.0", "11.10.0", "10.14.1"];
 const el = document.getElementById("board");
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let fb = null, cur = null, unsub = null, posts = [], user = null, err = "", busy = false, last = 0;
@@ -1636,8 +1643,12 @@ function paint() {
 }
 async function init() {
   if (fb) return fb;
-  const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
-  const [app, auth, fs] = await Promise.all([import(base + "firebase-app.js"), import(base + "firebase-auth.js"), import(base + "firebase-firestore.js")]);
+  let app, auth, fs, lastErr;
+  for (const v of FB_VERS) {
+    const base = `https://www.gstatic.com/firebasejs/${v}/`;
+    try { [app, auth, fs] = await Promise.all([import(base + "firebase-app.js"), import(base + "firebase-auth.js"), import(base + "firebase-firestore.js")]); break; } catch (e) { lastErr = e; }
+  }
+  if (!app) throw lastErr;
   const a = app.initializeApp(FB_CONFIG);
   fb = { auth, fs, A: auth.getAuth(a), D: fs.getFirestore(a) };
   auth.onAuthStateChanged(fb.A, u => { user = u; paint(); });
