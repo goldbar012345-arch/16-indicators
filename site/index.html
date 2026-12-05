@@ -171,6 +171,10 @@ details div{padding:4px 0;border-top:1px solid var(--line)}
 .top h1{background:linear-gradient(180deg,#fff6c8 0%,#f2d06b 30%,#c9971c 55%,#f6dc7e 75%,#a8740f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
 /* 一覧の右側を詰める */
 .rows .card,.rows .lh{padding-right:6px}
+
+/* 一覧のバーを画面の端近くまで広げる */
+.rows{margin-left:calc(6px - max(16px,4vw));margin-right:calc(6px - max(16px,4vw))}
+.rows .card,.rows .lh{padding-right:14px}
 </style>
 <script>
 /* tech16 計算エンジン（Python版 tech16.py の移植） */
