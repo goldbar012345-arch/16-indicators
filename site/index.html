@@ -504,7 +504,7 @@ function updSug() { const el = $("#sug"); if (el) el.innerHTML = sugHTML(); }
 async function addPick(code) {
   const x = S.lmap && S.lmap.get(code); if (!x) return;
   if (!S.meta[code]) { say(`「${x[1]}」はまだ対応していない銘柄です（対応しているのは${Object.keys(S.meta).length}銘柄）`, true); return; }
-  if (S.items.some(i => i.code === code)) { say("もう登録されています", true); return; }
+  if (S.items.some(i => i.code === code)) { say(`注 : ${x[1]}はもう登録されています。`, true); return; }
   const items = [...S.items, { id: "i" + Date.now().toString(36), q: code, code, name: x[1], added: new Date().toISOString() }];
   if (await saveItems(items)) { S.qv = ""; S.sugOpen = false; if ($("#q")) $("#q").value = ""; updSug(); say(`「${x[1]}」を追加しました`); }
 }
