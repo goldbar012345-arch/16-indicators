@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Fetch prices from Yahoo and build the static site into _site/.
+usage: python3 scripts/build.py  (reads codes.txt, site/)"""
+import json, os, shutil, time, datetime, urllib.request
+
+SETS = [("1m", "7d"), ("5m", "60d"), ("60m", "1y"), ("1d", "5y"), ("1wk", "10y"), ("1mo", "max")]
+JST = 9 * 3600
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "_site")
+
+
+def get(code, iv, rg):
+    for attempt in range(3):
+        for h in ("query1", "query2"):
+            url = f"https://{h}.finance.yahoo.com/v8/finance/chart/{code}.T?range={rg}&interval={iv}"
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    return json.load(r)["chart"]["result"][0]
+            except Exception as e:
+                print("  retry", code, iv, h, e)
+        time.sleep(3 * (attempt + 1))
+    return None
+
+
+def r2(x):
+    return None if x is None else (round(x, 1) if abs(x - round(x)) > 1e-6 else int(round(x)))
+
+
+def dk(t):
+    return (t + JST) // 86400
+
+
+def fix(o):
+    # Yahoo intraday lacks auction (itayose) volume: the 09:00 open and 15:30 close show null/0.
+    # Rebuild 60m from 5m where 5m exists, then put (daily vol - intraday sum) on the 15:30 bar of each day.
+    dv = {dk(r[0]): r[5] for r in o.get("1d", [])}
+    f5 = o.get("5m", [])
+    if f5:
+        start = dk(f5[0][0]); hb = {}
+        for r in f5:
+            k = (r[0] + JST) // 3600
+            if k in hb:
+                b = hb[k]; b[2] = max(b[2], r[2]); b[3] = min(b[3], r[3]); b[4] = r[4]; b[5] += r[5]
+            else:
+                hb[k] = [k * 3600 - JST] + r[1:6]
+        o["60m"] = [r for r in o.get("60m", []) if dk(r[0]) < start] + [hb[k] for k in sorted(hb)]
+    for iv in ("1m", "5m", "60m"):
+        rows = o.get(iv, []); days = {}
+        for i, r in enumerate(rows):
+            days.setdefault(dk(r[0]), []).append(i)
+        add = []
+        for d, ix in days.items():
+            if d not in dv:
+                continue
+            res = dv[d] - sum(rows[i][5] for i in ix)
+            if res <= 0:
+                continue
+            last = rows[ix[-1]]
+            if (last[0] + JST) % 86400 >= 15 * 3600 + 25 * 60 or iv == "60m":
+                last[5] += res
+            else:
+                add.append([d * 86400 - JST + 15 * 3600 + 30 * 60, last[4], last[4], last[4], last[4], res])
+        if add:
+            o[iv] = sorted(rows + add)
+
+
+def build_code(code):
+    o = {}
+    for iv, rg in SETS:
+        r = get(code, iv, rg)
+        if not r or "timestamp" not in r:
+            o[iv] = []; continue
+        q = r["indicators"]["quote"][0]; rows = []
+        for i, t in enumerate(r["timestamp"]):
+            v = [q[k][i] for k in ("open", "high", "low", "close", "volume")]
+            if None in v[:4]:
+                continue
+            if not (v[1] >= max(v[0], v[3]) - 1e-6 and v[2] <= min(v[0], v[3]) + 1e-6):
+                continue
+            rows.append([t, r2(v[0]), r2(v[1]), r2(v[2]), r2(v[3]), int(v[4] or 0)])
+        o[iv] = rows
+        time.sleep(0.5)
+    fix(o)
+    return o
+
+
+def main():
+    now = datetime.datetime.now(datetime.timezone.utc)
+    nowj = now + datetime.timedelta(hours=9)
+    codes = [l.split("#")[0].strip() for l in open(os.path.join(ROOT, "codes.txt"), encoding="utf-8")]
+    codes = [c for c in codes if c]
+    lst = {x[0]: x for x in json.load(open(os.path.join(ROOT, "site", "stocks.json"), encoding="utf-8"))}
+    if os.path.exists(OUT):
+        shutil.rmtree(OUT)
+    shutil.copytree(os.path.join(ROOT, "site"), OUT)
+    os.makedirs(os.path.join(OUT, "data"), exist_ok=True)
+    idx = {"u": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "codes": {}}
+    for code in codes:
+        o = build_code(code)
+        if not o.get("1d"):
+            print("NO DATA", code); continue
+        o["u"] = idx["u"]
+        with open(os.path.join(OUT, "data", f"{code}.json"), "w") as f:
+            json.dump(o, f, separators=(",", ":"))
+        x = lst.get(code, [code, code, "", ""])
+        last = datetime.datetime.fromtimestamp(o["1d"][-1][0] + JST, datetime.timezone.utc)
+        today = last.date() == nowj.date()
+        live = today and (nowj.hour, nowj.minute) < (15, 30)
+        asof = f"{last.month}/{last.day} " + (f"{nowj.hour}:{nowj.minute:02d}時点" if live else "終値")
+        idx["codes"][code] = {"name": x[1], "market": x[2], "sector": x[3] if len(x) > 3 else "", "asof": asof, "live": live}
+        print(code, {k: len(v) for k, v in o.items() if k != "u"})
+    idx["order"] = [c for c in codes if c in idx["codes"]]
+    if not idx["codes"]:
+        raise SystemExit("no data fetched")
+    with open(os.path.join(OUT, "data", "index.json"), "w", encoding="utf-8") as f:
+        json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
+
+
+if __name__ == "__main__":
+    main()

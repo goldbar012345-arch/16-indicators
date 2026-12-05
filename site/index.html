@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>16 Indicators</title>
+<style>
+/* VOICE: 落ち着いた道具。判定と数字がすぐ読める、証券会社の相場表のような実務の画面
+   IDEA: 証券アプリの気配板。銘柄ごとに16個のランプが並び、上昇・買いは赤、下落・売りは緑に灯る
+   PICTURE: 各銘柄の「16灯ランプ帯」と、詳細画面のローソク足チャート（雲・移動平均・SAR）
+   COLOUR/TYPE: 白地に墨、赤（上昇・買い）と緑（下落・売り）。夜は黒に近い墨地。日本語のシステム書体、数字は等幅
+   LAYOUT: スマホ1列。上に追加欄、下に銘柄カード。詳細は同じページで切り替え */
+:root{color-scheme:dark;--num:-apple-system,BlinkMacSystemFont,"Hiragino Sans",Roboto,"Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif;--bg:#161719;--card:#1f2023;--ink:#f1f2f4;--mute:#9a9fa6;--line:#34363a;
+ --up:#ff3b2f;--upbg:#45201d;--dn:#3ad14a;--dnbg:#173a1d;--nt:#4a4e55;--ntbg:#2c2e32;--acc:#3fd0c9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",Roboto,"Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(16px,4vw) 48px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:4px 12px;padding:22px 0 14px;border-bottom:2px solid var(--ink)}
+.top h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:.02em}
+.top h1 small{display:block;font-size:13px;font-weight:400;color:var(--mute);letter-spacing:0;margin-top:6px}
+.upd{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+.add{display:flex;gap:8px;margin:16px 0 6px}
+.add input{flex:1;height:48px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 14px;font-size:16px}
+.add button{height:48px;padding:0 20px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.msg{font-size:13px;color:var(--mute);min-height:20px;margin:0 2px 8px}
+.msg.err{color:var(--up)}
+.addw{position:relative}
+.sug{position:absolute;left:0;right:0;top:calc(100% - 4px);z-index:5;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 12px 28px rgba(0,0,0,.55)}
+.sug:empty{display:none}
+.sg{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;padding:8px 14px;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer;font-size:16px}
+.sg:first-child{border-top:0}.sg:active{background:var(--ntbg)}
+.sg span{color:var(--mute);font-size:14px;white-space:nowrap}
+.bar{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);margin:6px 2px 10px}
+.bar button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:13px}
+</style>
+<div class="wrap">
+<header class="top">
+  <h1>16 Indicators<small>テクニカル判定ボード</small></h1>
+  <div class="upd" id="upd">読み込み中…</div>
+</header>
+<main id="view"></main>
+</div>
+<style>
+.card{position:relative;display:block;width:100%;text-align:left;background:var(--card);border-bottom:1px solid var(--line);padding:9px 12px 8px 16px;margin:0;cursor:pointer;text-decoration:none;color:inherit}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--nt)}
+.card.u::before{background:var(--up)}.card.d::before{background:var(--dn)}
+.card .r1,.lh{display:grid;grid-template-columns:minmax(0,1fr) auto 5.6em;align-items:center;gap:4px 12px}
+.card .pr{display:contents}
+.lh{padding:8px 12px 8px 16px;font-size:14px;font-weight:700;color:var(--acc);border-bottom:1px solid var(--line)}
+.lh span:not(:first-child){text-align:right}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.bar .seg button{border:0;border-radius:0;min-height:36px;padding:6px 12px;background:var(--card);color:var(--mute);border-left:1px solid var(--line)}
+.bar .seg button:first-child{border-left:0}
+.bar .seg button.on{background:var(--acc);color:#0a0c0f;font-weight:700}
+.gh{display:flex;justify-content:space-between;padding:7px 12px 7px 16px;font-size:13px;font-weight:700;color:var(--acc);background:var(--bg);border-bottom:1px solid var(--line)}
+.gh span:last-child{color:var(--mute);font-weight:400}
+.rows{border-top:1px solid var(--line);margin-bottom:10px}
+.rows .card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y;transition:transform .2s}
+.sw{position:relative;overflow:hidden;transition:transform .15s;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.swdel{position:absolute;right:0;top:0;bottom:0;width:88px;border:0;background:var(--up);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.sw.open .card{transform:translateX(-88px)}
+.rows .sw.drag{z-index:2;transition:none;box-shadow:0 10px 28px rgba(0,0,0,.6)}
+.rows .sw.drag .card{background:#2c2e33}
+.nm{font-weight:700;font-size:17px;line-height:1.3}
+.cd{font-size:13px;color:var(--mute);font-weight:400;margin-left:6px}
+.card .cd{margin:0;font-size:14px}
+.px,.chg,.big,.pp{font-family:var(--num);font-weight:700}
+.px{font-size:28px;white-space:nowrap;line-height:1.1;text-align:right;letter-spacing:-.01em}
+.chg{font-size:15px;white-space:nowrap;text-align:right;line-height:1.25}
+.u{color:var(--up)}.d{color:var(--dn)}
+.lamps{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px;margin:8px 0 7px}
+.lamps i{height:12px;border-radius:2px;background:var(--nt)}
+.lamps i.b{background:var(--up)}.lamps i.s{background:var(--dn)}
+.r3{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--mute)}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:700;font-size:13px;white-space:nowrap}
+.pill.b{background:var(--upbg);color:var(--up)}.pill.s{background:var(--dnbg);color:var(--dn)}.pill.n{background:var(--ntbg);color:var(--mute)}
+.pend{color:var(--mute);font-size:14px;margin-top:6px}
+.empty{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 18px;margin-top:6px}
+.empty h2{margin:0 0 8px;font-size:20px}
+.empty ol{margin:8px 0 0;padding-left:1.3em}
+.demo{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin:14px 0 4px}
+.demo i{height:22px;border-radius:3px;background:var(--nt)}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--mute);margin:8px 2px 0;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--nt)}
+.legend .b::before{background:var(--up)}.legend .s::before{background:var(--dn)}
+.foot{font-size:13px;color:var(--mute);margin-top:22px;line-height:1.7}
+.ref{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:14px 0 4px}
+.ref .note{flex:1 1 220px}
+.rbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:10px;background:var(--up);color:#fff;font-weight:700;text-decoration:none;white-space:nowrap}
+.rbtn:active{transform:scale(.98)}
+button.rbtn{border:0;cursor:pointer;font-size:16px}
+button.rbtn[disabled]{opacity:.6;cursor:default}
+.prog{margin:12px 0 6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.prog .track{height:12px;border-radius:999px;background:var(--ntbg);overflow:hidden}
+.prog .fill{height:100%;border-radius:999px;background:var(--up);transition:width .9s ease}
+.prog .fill.ok{background:#1f8a4c}
+.prog .pl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:var(--mute);margin-top:8px}
+.prog .pp{font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+</style>
+<style>
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--ink);text-decoration:none;font-size:15px;margin-top:8px}
+.dh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:4px 0 8px}
+.dh h2{margin:0;font-size:26px;line-height:1.15}
+.big{font-size:32px;font-weight:700;line-height:1.05;text-align:right;white-space:nowrap}
+.dh>div:last-child{text-align:right}
+.sum{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.sum .lbl{font-size:20px;font-weight:700}
+.fig{position:relative;height:340px;background:#1d2470;border-radius:6px;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.ivw{display:flex;align-items:center;gap:10px;margin:10px 0 6px}
+.ivb{min-height:40px;padding:0 16px;border:0;border-radius:8px;background:#4a4e55;color:var(--ink);font-weight:700;font-size:16px;cursor:pointer}
+.ivg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 8px}
+.ivg button{min-height:44px;border:0;background:#f4f4f4;color:#1a1a1a;font-size:15px;cursor:pointer}
+.ivg button.on{background:var(--acc);color:#0a0c0f;font-weight:700}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig2{height:110px;margin-top:6px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mute);margin:6px 2px 0}
+.lg b{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:4px;vertical-align:3px}
+h3{font-size:17px;margin:24px 0 8px;color:var(--acc)}
+.ind{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ind div{display:grid;grid-template-columns:7.2em 2.4em 1fr;gap:8px;padding:9px 12px;border-top:1px solid var(--line);font-size:14px;align-items:start}
+.ind div:first-child{border-top:0}
+.ind .t{color:var(--mute);font-size:13px;line-height:1.5}
+.sig{display:inline-block;text-align:center;border-radius:6px;font-weight:700;font-size:13px;padding:1px 0;width:2em}
+.sig.b{background:var(--upbg);color:var(--up)}.sig.s{background:var(--dnbg);color:var(--dn)}.sig.n{background:var(--ntbg);color:var(--mute)}
+.kv{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.kv div{display:grid;grid-template-columns:9em 1fr;gap:8px;padding:9px 12px;border-top:1px solid var(--line);font-size:14px}
+.kv div:first-child{border-top:0}
+.kv span:first-child{color:var(--mute)}
+.lv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.lv>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px}
+.lv p{margin:0;display:flex;justify-content:space-between;gap:6px;padding:3px 0}
+.lv p b{white-space:nowrap}
+.lv h4{margin:0 0 4px;font-size:13px}
+.lv .r h4{color:var(--up)}.lv .s h4{color:var(--dn)}
+.note{font-size:13px;color:var(--mute)}
+.warn{background:var(--upbg);color:var(--up);border-radius:10px;padding:8px 12px;font-size:13px;margin:8px 0}
+details{margin-top:18px;font-size:13px;color:var(--mute)}
+details div{padding:4px 0;border-top:1px solid var(--line)}
+.del{margin-top:22px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.del button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 16px;cursor:pointer}
+.del button.danger{border-color:var(--up);color:var(--up)}
+</style>
+<script>
+/* tech16 計算エンジン（Python版 tech16.py の移植） */
+const T16 = (() => {
+  const NaN_ = NaN, isN = x => typeof x === "number" && !Number.isNaN(x);
+  const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+  const ROW = /\b([A-Z][a-z]{2}) (\d{1,2}), (\d{4})\s+(-|[\d,]+(?:\.\d+)?)\s+(-|[\d,]+(?:\.\d+)?)\s+(-|[\d,]+(?:\.\d+)?)\s+(-|[\d,]+(?:\.\d+)?)\s+(-|[\d,]+(?:\.\d+)?)\s+(-|[\d,]+(?:\.\d+)?)(?=\s|"|$)/;
+  const num = s => s === "-" ? NaN_ : parseFloat(s.replace(/,/g, ""));
+  const pad = n => String(n).padStart(2, "0");
+
+  // Yahoo の行テキスト → {d,o,h,l,c,v}
+  function parseRow(t) {
+    const m = ROW.exec(String(t || ""));
+    if (!m || !MON[m[1]]) return null;
+    const [o, h, l, c] = [4, 5, 6, 7].map(i => num(m[i]));
+    if (![o, h, l, c].every(isN)) return null;
+    const v = num(m[9]);
+    return { d: `${m[3]}-${pad(MON[m[1]])}-${pad(+m[2])}`, o, h, l, c, v: isN(v) ? v : 0 };
+  }
+  function checkBars(bars) {
+    const bad = [];
+    for (const b of bars) if (b.h + 1e-9 < Math.max(b.o, b.c) || b.l - 1e-9 > Math.min(b.o, b.c)) bad.push(b.d);
+    return bad;
+  }
+
+  // ---- 祝日・営業日
+  function jpHolidays(y) {
+    const D = (m, d) => new Date(Date.UTC(y, m - 1, d));
+    const key = dt => dt.toISOString().slice(0, 10);
+    const nthMon = (m, n) => { const f = D(m, 1); const off = (8 - f.getUTCDay()) % 7; return D(m, 1 + off + 7 * (n - 1)); };
+    const k = y - 1980;
+    const h = new Set([D(1, 1), nthMon(1, 2), D(2, 11), D(2, 23), D(4, 29), D(5, 3), D(5, 4), D(5, 5), nthMon(7, 3), D(8, 11),
+      nthMon(9, 3), nthMon(10, 2), D(11, 3), D(11, 23), D(3, Math.floor(20.8431 + 0.242194 * k - Math.floor(k / 4))),
+      D(9, Math.floor(23.2488 + 0.242194 * k - Math.floor(k / 4)))].map(key));
+    const add = (s, n) => { const t = new Date(s + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return key(t); };
+    for (const s of [...h].sort()) if (new Date(s + "T00:00:00Z").getUTCDay() === 0) { let n = add(s, 1); while (h.has(n)) n = add(n, 1); h.add(n); }
+    for (const s of [...h].sort()) { const mid = add(s, 1); if (h.has(add(s, 2)) && !h.has(mid) && new Date(mid + "T00:00:00Z").getUTCDay() !== 0) h.add(mid); }
+    [D(1, 2), D(1, 3), D(12, 31)].forEach(x => h.add(key(x)));
+    return h;
+  }
+  const hcache = {};
+  function isTradingDay(iso) {
+    const y = +iso.slice(0, 4); hcache[y] = hcache[y] || jpHolidays(y);
+    const wd = new Date(iso + "T00:00:00Z").getUTCDay();
+    return wd > 0 && wd < 6 && !hcache[y].has(iso);
+  }
+  function nextTradingDays(iso, n) {
+    const out = []; const t = new Date(iso + "T00:00:00Z");
+    while (out.length < n) { t.setUTCDate(t.getUTCDate() + 1); const s = t.toISOString().slice(0, 10); if (isTradingDay(s)) out.push(s); }
+    return out;
+  }
+  const fd = iso => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
+  const fp = v => !isN(v) ? "-" : Math.abs(v) < 1000
+    ? v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : v.toLocaleString("en-US", { maximumFractionDigits: 0 });
+
+  // ---- 配列の道具
+  const rolling = (x, p, f) => x.map((_, i) => i < p - 1 ? NaN_ : f(x.slice(i - p + 1, i + 1)));
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const sma = (x, p) => rolling(x, p, mean);
+  const rmax = (x, p) => rolling(x, p, a => Math.max(...a));
+  const rmin = (x, p) => rolling(x, p, a => Math.min(...a));
+  const shift = (x, k) => x.map((_, i) => i - k >= 0 ? x[i - k] : NaN_);
+  const ewm = (x, span) => { const a = 2 / (span + 1); const o = []; x.forEach((v, i) => o.push(i === 0 ? v : a * v + (1 - a) * o[i - 1])); return o; };
+  const sign = v => isN(v) ? Math.sign(v) : NaN_;
+  function wilderSum(x, p = 14) {
+    const r = x.map(() => NaN_); let s = 0;
+    for (let i = 1; i <= p; i++) if (isN(x[i])) s += x[i];
+    r[p] = s;
+    for (let i = p + 1; i < x.length; i++) { s = s - s / p + x[i]; r[i] = s; }
+    return r;
+  }
+  function rankDesc(a) {
+    const idx = a.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]); const r = new Array(a.length);
+    for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++; const rk = (i + j) / 2 + 1; for (let k = i; k <= j; k++) r[idx[k][1]] = rk; i = j + 1; }
+    return r;
+  }
+  const runStart = (a, T) => { let i = T; while (i > 0 && a[i - 1] === a[T]) i--; return i; };
+
+  // ---- 計算
+  function compute(bars) {
+    const n = bars.length, T = n - 1;
+    if (n < 90) throw new Error(`データが${n}本しかありません（90本以上必要）`);
+    const D = bars.map(b => b.d), O = bars.map(b => b.o), H = bars.map(b => b.h), L = bars.map(b => b.l), C = bars.map(b => b.c);
+    const x = { D, O, H, L, C };
+    x.ma5 = sma(C, 5); x.ma25 = sma(C, 25); x.ma75 = sma(C, 75);
+    const m20 = sma(C, 20), s20 = rolling(C, 20, a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); });
+    x.bbu2 = m20.map((m, i) => m + 2 * s20[i]); x.bbl2 = m20.map((m, i) => m - 2 * s20[i]);
+    x.pctb = C.map((c, i) => (c - x.bbl2[i]) / (x.bbu2[i] - x.bbl2[i])); x.bw = m20.map((m, i) => (x.bbu2[i] - x.bbl2[i]) / m * 100);
+    const mid = p => { const a = rmax(H, p), b = rmin(L, p); return a.map((v, i) => (v + b[i]) / 2); };
+    x.tenkan = mid(9); x.kijun = mid(26); x.sAr = x.tenkan.map((v, i) => (v + x.kijun[i]) / 2); x.sBr = mid(52);
+    x.sA = shift(x.sAr, 25); x.sB = shift(x.sBr, 25);
+    // DMI
+    const pdm = [], mdm = [], tr = [];
+    for (let i = 0; i < n; i++) {
+      const up = i ? H[i] - H[i - 1] : 0, dn = i ? L[i - 1] - L[i] : 0;
+      pdm.push(up > dn && up > 0 ? up : 0); mdm.push(dn > up && dn > 0 ? dn : 0);
+      tr.push(i ? Math.max(H[i] - L[i], Math.abs(H[i] - C[i - 1]), Math.abs(L[i] - C[i - 1])) : H[i] - L[i]);
+    }
+    const st = wilderSum(tr), sp = wilderSum(pdm), sm = wilderSum(mdm);
+    x.pdi = sp.map((v, i) => 100 * v / st[i]); x.mdi = sm.map((v, i) => 100 * v / st[i]);
+    const dx = x.pdi.map((v, i) => 100 * Math.abs(v - x.mdi[i]) / (v + x.mdi[i]));
+    x.adx = dx.map(() => NaN_);
+    const f = dx.findIndex(isN); let a = mean(dx.slice(f, f + 14).filter(isN)); x.adx[f + 13] = a;
+    for (let i = f + 14; i < n; i++) { a = (a * 13 + (isN(dx[i]) ? dx[i] : a)) / 14; x.adx[i] = a; }
+    // パラボリック
+    let upt = C[1] > C[0], s = upt ? L[0] : H[0], ep = upt ? H[0] : L[0], af = 0.02;
+    x.sar = [s]; x.pt = [upt ? 1 : -1];
+    for (let i = 1; i < n; i++) {
+      s = s + af * (ep - s);
+      if (upt) {
+        s = Math.min(s, L[i - 1], i >= 2 ? L[i - 2] : L[i - 1]);
+        if (L[i] < s) { upt = false; s = ep; ep = L[i]; af = 0.02; } else if (H[i] > ep) { ep = H[i]; af = Math.min(af + 0.02, 0.2); }
+      } else {
+        s = Math.max(s, H[i - 1], i >= 2 ? H[i - 2] : H[i - 1]);
+        if (H[i] > s) { upt = true; s = ep; ep = H[i]; af = 0.02; } else if (L[i] < ep) { ep = L[i]; af = Math.min(af + 0.02, 0.2); }
+      }
+      x.sar.push(s); x.pt.push(upt ? 1 : -1);
+    }
+    let nx = s + af * (ep - s); nx = upt ? Math.min(nx, L[T], L[T - 1]) : Math.max(nx, H[T], H[T - 1]);
+    x.sarNext = nx;
+    x.upf = []; x.dnf = [];
+    for (let i = 2; i < n - 2; i++) {
+      if (H[i] > Math.max(H[i - 1], H[i - 2], H[i + 1], H[i + 2])) x.upf.push(i);
+      if (L[i] < Math.min(L[i - 1], L[i - 2], L[i + 1], L[i + 2])) x.dnf.push(i);
+    }
+    x.dev25 = C.map((c, i) => (c / x.ma25[i] - 1) * 100);
+    // RSI
+    const gu = C.map((c, i) => i ? Math.max(c - C[i - 1], 0) : 0), gd = C.map((c, i) => i ? Math.max(C[i - 1] - c, 0) : 0);
+    x.rsi = C.map(() => NaN_); let au = mean(gu.slice(1, 15)), ad = mean(gd.slice(1, 15));
+    x.rsi[14] = ad > 0 ? 100 - 100 / (1 + au / ad) : 100;
+    for (let i = 15; i < n; i++) { au = (au * 13 + gu[i]) / 14; ad = (ad * 13 + gd[i]) / 14; x.rsi[i] = ad > 0 ? 100 - 100 / (1 + au / ad) : 100; }
+    // RCI
+    for (const p of [9, 26, 52]) {
+      x["rci" + p] = C.map((_, i) => {
+        if (i < p - 1) return NaN_;
+        const pr = rankDesc(C.slice(i - p + 1, i + 1)); let ss = 0;
+        for (let k = 0; k < p; k++) ss += (p - k - pr[k]) ** 2;
+        return (1 - 6 * ss / (p * (p * p - 1))) * 100;
+      });
+    }
+    const tp = C.map((c, i) => (H[i] + L[i] + c) / 3), tpm = sma(tp, 20);
+    const md = rolling(tp, 20, w => { const m = mean(w); return mean(w.map(v => Math.abs(v - m))); });
+    x.cci = tp.map((v, i) => (v - tpm[i]) / (0.015 * md[i]));
+    const e12 = ewm(C, 12), e26 = ewm(C, 26);
+    x.macd = e12.map((v, i) => v - e26[i]); x.sig = ewm(x.macd, 9); x.hist = x.macd.map((v, i) => v - x.sig[i]);
+    const ll = rmin(L, 14), hh = rmax(H, 14);
+    x.k = C.map((c, i) => (c - ll[i]) / (hh[i] - ll[i]) * 100);
+    const num3 = rolling(C.map((c, i) => c - ll[i]), 3, w => w.reduce((p, q) => p + q, 0));
+    const den3 = rolling(C.map((c, i) => hh[i] - ll[i]), 3, w => w.reduce((p, q) => p + q, 0));
+    x.dd = num3.map((v, i) => v / den3[i] * 100); x.sd = sma(x.dd, 3).map((v, i) => i < 2 || !isN(x.dd[i - 2]) ? NaN_ : v);
+    x.psy = rolling(C.map((c, i) => i && c > C[i - 1] ? 1 : 0), 12, w => w.reduce((p, q) => p + q, 0) / 12 * 100);
+    x.wr = C.map((c, i) => (hh[i] - c) / (hh[i] - ll[i]) * -100);
+    x.mom = C.map((c, i) => i >= 10 ? c - C[i - 10] : NaN_);
+    // フィボナッチ
+    const w0 = Math.max(0, T - 39); let ih = w0;
+    for (let i = w0; i <= T; i++) if (H[i] >= H[ih]) ih = i;
+    let il = ih; for (let i = ih; i <= T; i++) if (L[i] < L[il]) il = i;
+    x.fib = { ih, il, hi: H[ih], lo: L[il], ret: H[ih] > L[il] ? (C[T] - L[il]) / (H[ih] - L[il]) * 100 : NaN_ };
+    x.fib.lv = { 382: L[il] + (H[ih] - L[il]) * 0.382, 500: L[il] + (H[ih] - L[il]) * 0.5, 618: L[il] + (H[ih] - L[il]) * 0.618 };
+    // スイング
+    x.sh = []; x.sl = [];
+    for (let i = 5; i < n - 5; i++) {
+      const wh = H.slice(i - 5, i + 6), wl = L.slice(i - 5, i + 6);
+      if (H[i] === Math.max(...wh)) x.sh.push(i);
+      if (L[i] === Math.min(...wl)) x.sl.push(i);
+    }
+    const lastcross = (p, q) => {
+      for (let i = T; i > 1; i--) {
+        if (!isN(p[i - 1]) || !isN(q[i - 1])) return null;
+        const s0 = Math.sign(p[i - 1] - q[i - 1]), s1 = Math.sign(p[i] - q[i]);
+        if (s0 !== s1 && s1 !== 0) return [i, s1];
+      }
+      return null;
+    };
+    x.x525 = lastcross(x.ma5, x.ma25); x.x2575 = lastcross(x.ma25, x.ma75); x.xmacd = lastcross(x.macd, x.sig); x.xdmi = lastcross(x.pdi, x.mdi);
+    const labels = nextTradingDays(D[T], 25);
+    x.futDates = labels;
+    x.fut = labels.map((d, j) => [d, x.sAr[T - 24 + j], x.sBr[T - 24 + j]]);
+    x.twist = []; for (let j = 1; j < 25; j++) if (Math.sign(x.fut[j][1] - x.fut[j][2]) !== Math.sign(x.fut[j - 1][1] - x.fut[j - 1][2])) x.twist.push(x.fut[j][0]);
+    x.T = T;
+    return x;
+  }
+
+  const NAMES = ["移動平均線", "ボリンジャーバンド", "一目均衡表", "DMI", "パラボリック", "フラクタル", "エンベロープ", "フィボナッチ",
+    "RSI", "RCI", "CCI", "MACD", "ストキャスティクス", "サイコロジカルライン", "ウィリアムズ%R", "モメンタム"];
+  const RULES = [
+    ["5/25/75日", "「5日線>25日線」「25日線>75日線」「終値>25日線」を+1/−1で数え、+2以上=買い、−2以下=売り"],
+    ["20日・±2σ", "%B が1以上=売り（過熱）、0以下=買い（売られ過ぎ）"], ["9/26/52", "三役好転=買い、三役逆転=売り"],
+    ["14日", "ADXが20以上かつ上昇中で、+DI>−DI=買い、−DI>+DI=売り"], ["AF 0.02〜0.2", "上昇トレンド中=買い、下降トレンド中=売り"],
+    ["5本", "終値が直近の上フラクタルを上抜け=買い、下フラクタルを下抜け=売り"], ["25日線±3/5/10%", "25日線から+5%以上=売り、−5%以下=買い"],
+    ["直近40日", "高値→安値の戻り率61.8%以上=買い、23.6%以下=売り"], ["14日", "70以上=売り、30以下=買い"], ["9/26/52日", "9日RCIが+80以上=売り、−80以下=買い"],
+    ["20日", "+100以上=売り、−100以下=買い"], ["12/26/9", "MACD>シグナル=買い、<シグナル=売り"], ["14/3/3", "%Dが80以上で%D<Slow%D=売り、20以下で%D>Slow%D=買い"],
+    ["12日", "75%以上=売り、25%以下=買い"], ["14日", "−20以上（または直近2日で下抜け）=売り、−80以下（または上抜け）=買い"], ["10日", "プラス=買い、マイナス=売り"]];
+
+  function judge(x) {
+    const T = x.T, C = x.C, H = x.H, L = x.L, D = x.D, rows = [];
+    const add = (sig, text) => rows.push([NAMES[rows.length], sig, text]);
+    const xs = (c, up = "GC", dn = "DC") => c ? `（${fd(D[c[0]])} ${c[1] > 0 ? up : dn}）` : "";
+    const arrow = a => a[T] > a[T - 1] ? "↑" : a[T] < a[T - 1] ? "↓" : "→";
+    const sc = sign(x.ma5[T] - x.ma25[T]) + sign(x.ma25[T] - x.ma75[T]) + sign(C[T] - x.ma25[T]);
+    add(sc >= 2 ? "買" : sc <= -2 ? "売" : "中", `5日 ${fp(x.ma5[T])} / 25日 ${fp(x.ma25[T])}${arrow(x.ma25)} / 75日 ${fp(x.ma75[T])}${arrow(x.ma75)}　5-25${xs(x.x525)}　25-75${xs(x.x2575)}`);
+    const pb = x.pctb[T];
+    add(pb >= 1 ? "売" : pb <= 0 ? "買" : "中", `%B ${pb.toFixed(2)} / バンド幅 ${x.bw[T].toFixed(1)}%　+2σ ${fp(x.bbu2[T])}・−2σ ${fp(x.bbl2[T])}`);
+    const tk = x.tenkan[T], kj = x.kijun[T], top = Math.max(x.sA[T], x.sB[T]), bot = Math.min(x.sA[T], x.sB[T]);
+    const c1 = tk > kj ? 1 : tk < kj ? -1 : 0, c2 = C[T] > top ? 1 : C[T] < bot ? -1 : 0, c3 = C[T] > H[T - 25] ? 1 : C[T] < L[T - 25] ? -1 : 0;
+    let st, sig;
+    if (c1 === 1 && c2 === 1 && c3 === 1) { st = "三役好転"; sig = "買"; }
+    else if (c1 === -1 && c2 === -1 && c3 === -1) { st = "三役逆転"; sig = "売"; }
+    else { const cs = [c1, c2, c3]; st = `好転${cs.filter(v => v === 1).length}・逆転${cs.filter(v => v === -1).length}`; sig = "中"; }
+    x.ichi = { st, c1, c2, c3, top, bot };
+    add(sig, `${st}　転換線 ${fp(tk)} / 基準線 ${fp(kj)} / 雲 ${fp(bot)}〜${fp(top)}（${c2 > 0 ? "雲の上" : c2 < 0 ? "雲の下" : "雲の中"}） / 遅行スパンは26日前の足より${c3 > 0 ? "上" : c3 < 0 ? "下" : "中"}`);
+    const adx = x.adx[T], rising = adx > x.adx[T - 1];
+    sig = "中"; if (adx >= 20 && rising) sig = x.pdi[T] > x.mdi[T] ? "買" : x.mdi[T] > x.pdi[T] ? "売" : "中";
+    add(sig, `+DI ${x.pdi[T].toFixed(1)} / −DI ${x.mdi[T].toFixed(1)} / ADX ${adx.toFixed(1)}${rising ? "↑" : "↓"}${adx < 20 ? "（トレンド弱い）" : ""}${xs(x.xdmi, "+DI上抜け", "−DI上抜け")}`);
+    const s0 = runStart(x.pt, T);
+    add(x.pt[T] > 0 ? "買" : "売", `${x.pt[T] > 0 ? "上昇" : "下降"}トレンド（${fd(D[s0])}転換）/ 翌日SAR ${fp(x.sarNext)}`);
+    const uf = x.upf.length ? x.upf[x.upf.length - 1] : null, df = x.dnf.length ? x.dnf[x.dnf.length - 1] : null;
+    sig = "中"; if (uf !== null && C[T] > H[uf]) sig = "買"; else if (df !== null && C[T] < L[df]) sig = "売";
+    add(sig, (uf !== null ? `上フラクタル ${fd(D[uf])} ${fp(H[uf])}` : "上フラクタルなし") + " / " + (df !== null ? `下フラクタル ${fd(D[df])} ${fp(L[df])}` : "下フラクタルなし"));
+    const dv = x.dev25[T], m = x.ma25[T];
+    add(dv >= 5 ? "売" : dv <= -5 ? "買" : "中", `25日線から ${dv >= 0 ? "+" : ""}${dv.toFixed(2)}%　+3% ${fp(m * 1.03)}・+5% ${fp(m * 1.05)}・−3% ${fp(m * 0.97)}・−5% ${fp(m * 0.95)}`);
+    const fb = x.fib;
+    if (fb.ih >= T - 1) add("買", `直近40日の高値圏（${fd(D[fb.ih])} 高値 ${fp(fb.hi)}）`);
+    else if (!isN(fb.ret)) add("中", "計算不可");
+    else add(fb.ret >= 61.8 ? "買" : fb.ret <= 23.6 ? "売" : "中", `${fd(D[fb.ih])} ${fp(fb.hi)} → ${fd(D[fb.il])} ${fp(fb.lo)} の ${fb.ret.toFixed(1)}%戻し　38.2% ${fp(fb.lv[382])}・50% ${fp(fb.lv[500])}・61.8% ${fp(fb.lv[618])}`);
+    const rs = x.rsi[T]; add(rs >= 70 ? "売" : rs <= 30 ? "買" : "中", rs.toFixed(1));
+    const r9 = x.rci9[T]; add(r9 >= 80 ? "売" : r9 <= -80 ? "買" : "中", `9日 ${Math.round(r9)} / 26日 ${Math.round(x.rci26[T])} / 52日 ${Math.round(x.rci52[T])}`);
+    const cc = x.cci[T]; add(cc >= 100 ? "売" : cc <= -100 ? "買" : "中", cc.toFixed(1));
+    const mc = x.macd[T], sg = x.sig[T];
+    add(mc > sg ? "買" : mc < sg ? "売" : "中", `MACD ${mc.toFixed(1)} / シグナル ${sg.toFixed(1)}（0ライン${mc > 0 ? "より上" : "より下"}）${xs(x.xmacd)}`);
+    const dd = x.dd[T], sd = x.sd[T];
+    add(dd >= 80 && dd < sd ? "売" : dd <= 20 && dd > sd ? "買" : "中", `%K ${x.k[T].toFixed(1)} / %D ${dd.toFixed(1)} / Slow%D ${sd.toFixed(1)}${dd >= 80 ? "（過熱圏）" : dd <= 20 ? "（売られ過ぎ圏）" : ""}`);
+    const ps = x.psy[T]; add(ps >= 75 ? "売" : ps <= 25 ? "買" : "中", `${ps.toFixed(1)}%（12日中${Math.round(ps * 12 / 100)}日上昇）`);
+    const wr = x.wr, rec = [wr[T - 2], wr[T - 1]];
+    const sell = wr[T] >= -20 || (Math.max(...rec) >= -20 && wr[T] < -20), buy = wr[T] <= -80 || (Math.min(...rec) <= -80 && wr[T] > -80);
+    add(sell ? "売" : buy ? "買" : "中", wr[T].toFixed(1));
+    const mo = x.mom[T]; add(mo > 0 ? "買" : mo < 0 ? "売" : "中", `${mo >= 0 ? "+" : ""}${mo.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}（10日前比）`);
+    return rows;
+  }
+  function overall(rows) {
+    const b = rows.filter(r => r[1] === "買").length, s = rows.filter(r => r[1] === "売").length, sc = b - s;
+    const label = sc >= 4 ? "買いシグナル優勢" : sc >= 1 ? "やや買い" : sc === 0 ? "中立" : sc >= -3 ? "やや売り" : "売りシグナル優勢";
+    return { b, s, n: rows.length - b - s, sc, label };
+  }
+  function trend(x) {
+    const T = x.T, D = x.D, out = [];
+    let a = x.ma25.map((v, i) => sign(v - x.ma75[i])), i = runStart(a, T);
+    out.push(["中期（25日線と75日線）", `25日線が75日線より${a[T] > 0 ? "上" : "下"}`, `${fd(D[i])}〜（${T - i + 1}日間）`]);
+    a = x.C.map((c, j) => { const tp = Math.max(x.sA[j], x.sB[j]), bt = Math.min(x.sA[j], x.sB[j]); return c > tp ? 1 : c < bt ? -1 : 0; });
+    i = runStart(a, T); out.push(["一目の雲", a[T] > 0 ? "雲の上" : a[T] < 0 ? "雲の下" : "雲の中", `${fd(D[i])}〜（${T - i + 1}日間）`]);
+    i = runStart(x.pt, T); out.push(["短期（パラボリック）", x.pt[T] > 0 ? "上昇" : "下降", `${fd(D[i])}〜（${T - i + 1}日間）`]);
+    const adx = x.adx[T]; out.push(["トレンドの強さ（ADX）", adx.toFixed(1), adx >= 25 ? "強いトレンド" : adx >= 20 ? "トレンド発生" : "方向感が弱い"]);
+    const sh = x.sh, sl = x.sl;
+    if (sh.length >= 2 && sl.length >= 2) {
+      const p = sh[sh.length - 2], q = sh[sh.length - 1], r = sl[sl.length - 2], s = sl[sl.length - 1];
+      const hh = x.H[q] > x.H[p], hl = x.L[s] > x.L[r];
+      out.push(["高値・安値の流れ", hh && hl ? "上昇（高値・安値とも切り上げ）" : !hh && !hl ? "下落（高値・安値とも切り下げ）" : "もみ合い",
+        `高値 ${fd(D[p])} ${fp(x.H[p])}→${fd(D[q])} ${fp(x.H[q])} / 安値 ${fd(D[r])} ${fp(x.L[r])}→${fd(D[s])} ${fp(x.L[s])}`]);
+    }
+    return out;
+  }
+  function levels(x) {
+    const T = x.T, c = x.C[T];
+    let lv = [["5日線", x.ma5[T]], ["25日線", x.ma25[T]], ["75日線", x.ma75[T]], ["ボリンジャー+2σ", x.bbu2[T]], ["ボリンジャー−2σ", x.bbl2[T]],
+      ["転換線", x.tenkan[T]], ["基準線", x.kijun[T]], ["雲の上限", Math.max(x.sA[T], x.sB[T])], ["雲の下限", Math.min(x.sA[T], x.sB[T])], ["翌日SAR", x.sarNext]];
+    const fb = x.fib;
+    if (fb.ih < T - 1) lv.push(["フィボ38.2%", fb.lv[382]], ["フィボ50%", fb.lv[500]], ["フィボ61.8%", fb.lv[618]], [`${fd(x.D[fb.ih])}高値`, fb.hi], [`${fd(x.D[fb.il])}安値`, fb.lo]);
+    if (x.upf.length) { const i = x.upf[x.upf.length - 1]; lv.push([`上フラクタル（${fd(x.D[i])}）`, x.H[i]]); }
+    if (x.dnf.length) { const i = x.dnf[x.dnf.length - 1]; lv.push([`下フラクタル（${fd(x.D[i])}）`, x.L[i]]); }
+    lv = lv.filter(v => isN(v[1]));
+    return { res: lv.filter(v => v[1] > c).sort((p, q) => p[1] - q[1]).slice(0, 5), sup: lv.filter(v => v[1] <= c).sort((p, q) => q[1] - p[1]).slice(0, 5) };
+  }
+  function analyze(bars) {
+    const x = compute(bars), rows = judge(x);
+    return { x, rows, ov: overall(rows), trend: trend(x), lv: levels(x) };
+  }
+  return { parseRow, checkBars, analyze, compute, judge, overall, trend, levels, isTradingDay, nextTradingDays, fd, fp, NAMES, RULES };
+})();
+
+
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function updArea() { return ""; }
+function statusNote() { return ""; }
+function progInfo() { return null; }
+function progHTML() { return ""; }
+function tick() {}
+const S = { items: [], meta: {}, bars: {}, res: {}, sort: "add", db: null, watchVer: 0, loaded: false, confirmDel: false, mcp: null, trig: null, status: null, firing: false, holes: {} };
+const subs = {};
+const cls = s => s === "買" ? "b" : s === "売" ? "s" : "n";
+const fp = T16.fp, fd = T16.fd;
+const sgn = v => (v >= 0 ? "+" : "") + v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function analyze(code) {
+  const f = S.cd[code], meta = S.meta[code];
+  if (!f) { S.res[code] = f === false ? { err: "データを読み込めませんでした" } : undefined; return; }
+  let bars = (f["1d"] || []).map(r => { const d = new Date((r[0] + 9 * 3600) * 1000).toISOString().slice(0, 10); return { d, o: r[1], h: r[2], l: r[3], c: r[4], v: r[5] || 0 }; });
+  const live = !!(meta && meta.live);
+  bars = bars.slice(-160);
+  const nod = new Set((meta && Array.isArray(meta.nodata)) ? meta.nodata : []);
+  const holes = [];
+  const fin = live ? bars.slice(0, -1) : bars;
+  for (let i = 1; i < fin.length; i++) { let d = nd(fin[i - 1].d); while (d < fin[i].d) { if (T16.isTradingDay(d) && !nod.has(d)) holes.push(d); d = nd(d); } }
+  S.holes[code] = holes;
+  if (bars.length < 90) { S.res[code] = { short: bars.length }; return; }
+  try { const a = T16.analyze(bars); a.live = live; a.bad = T16.checkBars(bars); a.bars = bars; S.res[code] = a; }
+  catch (e) { S.res[code] = { err: String(e.message || e) }; }
+}
+
+const nz = s => String(s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+function mkt(code) {
+  const m = S.meta[code] && S.meta[code].market;
+  const v = /^[PSG]$/.test(m || "") ? m : ((S.lmap && S.lmap.get(code)) || [])[2];
+  return v ? " 東" + v : "";
+}
+function sugs(q) {
+  q = nz(q); if (!q || !S.list) return [];
+  const a = [], b = [], c = [];
+  for (const x of S.list) {
+    const n = x.n || (x.n = nz(x[1]));
+    if (x[0].toLowerCase().startsWith(q)) a.push(x); else if (n.startsWith(q)) b.push(x); else if (n.includes(q)) c.push(x);
+  }
+  return [...a, ...b, ...c].slice(0, 8);
+}
+function sugHTML() {
+  if (!S.sugOpen) return "";
+  const have = new Set(S.items.map(i => i.code));
+  return sugs(S.qv).map(x => `<button type="button" class="sg" data-c="${esc(x[0])}">${esc(x[1])}<span>${have.has(x[0]) ? "登録済み・" : ""}${esc(x[0])} 東${esc(x[2])}</span></button>`).join("");
+}
+function updSug() { const el = $("#sug"); if (el) el.innerHTML = sugHTML(); }
+async function addPick(code) {
+  const x = S.lmap && S.lmap.get(code); if (!x) return;
+  if (!S.meta[code]) { say(`「${x[1]}」はまだ対応していない銘柄です（対応しているのは${Object.keys(S.meta).length}銘柄）`, true); return; }
+  if (S.items.some(i => i.code === code)) { say("もう登録されています", true); return; }
+  const items = [...S.items, { id: "i" + Date.now().toString(36), q: code, code, name: x[1], added: new Date().toISOString() }];
+  if (await saveItems(items)) { S.qv = ""; S.sugOpen = false; if ($("#q")) $("#q").value = ""; updSug(); say(`「${x[1]}」を追加しました`); }
+}
+const secOf = c => (c && S.meta[c] && S.meta[c].sector) || (c && S.lmap && (S.lmap.get(c) || [])[3]) || "";
+const capOf = c => (c && S.meta[c] && +S.meta[c].mcap) || 0;
+function capTxt(c) {
+  const v = capOf(c); if (!v) return "・時価総額 未取得";
+  return "・時価総額 " + (v >= 1e12 ? (v / 1e12).toFixed(v >= 1e13 ? 1 : 2) + "兆円" : Math.round(v / 1e8).toLocaleString() + "億円");
+}
+function rowH(it) {
+  const k = it.code || it.id;
+  return `<div class="sw${S.openK === k ? " open" : ""}" data-k="${esc(k)}"><button type="button" class="swdel" data-del="${esc(k)}">削除</button>${cardHTML(it)}</div>`;
+}
+function bodyRows(items) {
+  if (S.sort !== "sector") return items.map(rowH).join("");
+  const g = new Map();
+  for (const it of items) { const s = secOf(it.code) || "業種不明"; if (!g.has(s)) g.set(s, []); g.get(s).push(it); }
+  const gs = [...g.entries()].map(([s, a]) => { a.sort((p, q) => capOf(q.code) - capOf(p.code)); return [s, a, a.reduce((m, i) => m + capOf(i.code), 0)]; });
+  gs.sort((p, q) => (p[0] === "業種不明") - (q[0] === "業種不明") || q[2] - p[2] || p[0].localeCompare(q[0], "ja"));
+  return gs.map(([s, a]) => `<div class="gh"><span>${esc(s)}</span><span>${a.length}銘柄</span></div>` + a.map(rowH).join("")).join("");
+}
+const nd = s => { const t = new Date(s + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+function fmtHoles(hs) {
+  const g = []; let a = hs[0], b = hs[0];
+  for (let i = 1; i <= hs.length; i++) {
+    const d = hs[i];
+    let next = nd(b); while (next < (d || "9") && !T16.isTradingDay(next)) next = nd(next);
+    if (d && d === next) { b = d; continue; }
+    g.push(a === b ? fd(a) : `${fd(a)}〜${fd(b)}`); a = b = d;
+  }
+  return g.slice(0, 3).join("、") + (g.length > 3 ? " ほか" : "");
+}
+const holeWarn = code => { const h = S.holes[code]; return h && h.length ? `<div class="warn">${fmtHoles(h)} のデータが抜けています。</div>` : ""; };
+function fireText(target) {
+  const codes = target === "all" ? Object.keys(S.holes) : [target];
+  const lines = [target === "all" ? "対象: 全銘柄" : "対象: " + target];
+  for (const c of codes) { const h = S.holes[c]; if (h && h.length) lines.push(`穴埋め: ${c}=${h.slice(0, 40).join(",")}`); }
+  return lines.join("\n");
+}
+function watchCode(code) { loadCD(code); }
+
+function cardHTML(it) {
+  const code = it.code, r = code && S.res[code], meta = code && S.meta[code];
+  const nm0 = it.name || (meta && meta.name) || it.q, name = esc(nm0);
+  const head = `<div class="r1"><div><div class="nm">${name}</div><div class="cd">${esc(code || "")}${code ? mkt(code) : ""}</div></div>`;
+  if (!r || r.short !== undefined || r.err) {
+    const why = r && r.err ? "計算できませんでした：" + esc(r.err) : r && r.short ? `データ${r.short}日分（90日分そろうと判定します）` : (S.loaded && !S.meta[code] ? "まだ対応していない銘柄です" : "読み込み中…");
+    return `<div class="card" role="link" tabindex="0" data-h="s${esc(code || it.id)}">${head}</div><div class="pend">${why}</div></div>`;
+  }
+  const x = r.x, T = x.T, c = x.C[T], pc = x.C[T - 1], ch = c - pc, up = ch >= 0;
+  const lamps = r.rows.map(z => `<i class="${cls(z[1])}" title="${esc(z[0])}：${z[1]}"></i>`).join("");
+  const pcls = r.ov.sc > 0 ? "b" : r.ov.sc < 0 ? "s" : "n";
+  return `<div class="card ${up ? "u" : "d"}" role="link" tabindex="0" data-h="s${esc(code)}" aria-label="${name} ${esc(r.ov.label)}">${head}
+    <div class="pr"><div class="px ${up ? "u" : "d"}">${fp(c)}</div><div class="chg ${up ? "u" : "d"}">${sgn(ch)}<br>${ch >= 0 ? "+" : ""}${(ch / pc * 100).toFixed(2)}%</div></div></div>
+    <div class="lamps" role="img" aria-label="16指標：買い${r.ov.b}・売り${r.ov.s}・中立${r.ov.n}">${lamps}</div>
+    <div class="r3"><span class="pill ${pcls}">${esc(r.ov.label)} ${r.ov.sc > 0 ? "+" : ""}${r.ov.sc}</span>
+    <span>買${r.ov.b}・売${r.ov.s}・中${r.ov.n}</span><span>一目 ${esc(x.ichi.st)}</span>
+    <span>${r.live ? "途中経過 " : ""}${esc((meta && meta.asof) || fd(x.D[T]) + " 終値")}</span></div>${holeWarn(code)}</div>`;
+}
+
+function listView() {
+  const items = [...S.items];
+  if (S.sort === "score") items.sort((a, b) => ((S.res[b.code] || {}).ov?.sc ?? -99) - ((S.res[a.code] || {}).ov?.sc ?? -99));
+  const form = `<form class="add" id="addf"><input id="q" placeholder="銘柄名か証券コード（例 8058）" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button>追加</button></form>`;
+  const formW = `<div class="addw">${form}<div class="sug" id="sug">${sugHTML()}</div></div>`;
+  if (!S.loaded) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>読み込み中…</h2></div>`;
+  if (!items.length) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>まず銘柄を追加しよう</h2>
+    <div>登録した銘柄ごとに、16のテクニカル指標を「買い・売り・中立」で判定して、ランプで並べるで。</div>
+    <div class="demo" aria-hidden="true">${"bnbnbnnbnsnbnnsb".split("").map(k => `<i style="background:var(${k === "b" ? "--up" : k === "s" ? "--dn" : "--nt"})"></i>`).join("")}</div>
+    <div class="note">↑ ランプの見本（左から 移動平均線 … モメンタム）</div>
+    <ol><li>上の欄に「8058」や「三菱商事」と入れて追加</li><li>株価は平日の取引時間中と引け後に自動で更新されます</li><li>カードをタップすると、チャートや判定の中身が見られる</li></ol>
+    <div class="legend"><span class="b">買い</span><span class="s">売り</span><span>中立</span></div></div>` + foot();
+  const ref = `<div class="ref">${updArea("all", "更新", "16指標アプリを更新して")}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}<div class="msg" id="msg"></div>`;
+  return ref + formW + `<div class="bar"><span></span><div class="seg">${[["add", "登録順"], ["score", "スコア順"], ["sector", "業種別"]].map(([k, l]) => `<button data-sort="${k}"${S.sort === k ? ' class="on" aria-pressed="true"' : ""}>${l}</button>`).join("")}</div></div>`
+    + `<div class="rows"><div class="lh"><span>銘柄名</span><span>現在値</span><span>前日比</span></div>` + bodyRows(items) + `</div>` + `<div class="legend"><span class="b">買い</span><span class="s">売り</span><span>中立</span></div>` + foot();
+}
+const foot = () => "";
+
+function detailView(key) {
+  const it = S.items.find(i => i.code === key || i.id === key);
+  if (!it) return `<a class="back" href="#">← 一覧へ</a><div class="empty"><h2>この銘柄はリストにありません</h2></div>`;
+  const code = it.code, r = code && S.res[code], meta = code && S.meta[code];
+  const name = esc(it.name || (meta && meta.name) || it.q);
+  const delBox = `<div class="del">${S.confirmDel ? `<span>${name}をリストから外しますか？</span><button class="danger" id="delok">外す</button><button id="delno">やめる</button>` : `<button id="delb">リストから外す</button>`}</div>`;
+  if (!r || r.short !== undefined || r.err) return `<a class="back" href="#">← 一覧へ</a><div class="dh"><h2>${name}</h2></div>
+    <div class="empty">${r && r.err ? esc(r.err) : `まだ判定に必要な株価がそろっていません。`}</div>
+    <div class="ref">${updArea(code || "all", "この銘柄を更新", `16指標アプリの${code || it.q}を更新して`)}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}<div class="msg" id="msg"></div>${delBox}`;
+  const x = r.x, T = x.T, c = x.C[T], pc = x.C[T - 1], ch = c - pc, up = ch >= 0;
+  const pcls = r.ov.sc > 0 ? "b" : r.ov.sc < 0 ? "s" : "n";
+  const f0 = x.fut[0], f1 = x.fut[24];
+  const cloud = f => `${fp(Math.min(f[1], f[2]))}〜${fp(Math.max(f[1], f[2]))}（${f[1] >= f[2] ? "陽雲" : "陰雲"}）`;
+  return `<a class="back" href="#">← 一覧へ</a>
+  <div class="dh"><h2>${name}<span class="cd">${esc(code)}${mkt(code)}</span></h2><div><div class="big ${up ? "u" : "d"}">${fp(c)}</div><div class="chg ${up ? "u" : "d"}">${sgn(ch)}（${(ch / pc * 100).toFixed(2)}%）</div></div></div>
+  <div class="ref"><span class="note">${r.live ? "途中経過・" : ""}${esc((meta && meta.asof) || fd(x.D[T]) + " 終値")}</span>${updArea(code, "この銘柄を更新", `16指標アプリの${code}を更新して`)}</div>${progInfo() ? progHTML() : `<div class="note">${statusNote()}</div>`}<div class="msg" id="msg"></div>
+  ${holeWarn(code)}${r.bad.length ? `<div class="warn">四本値に不整合がある日があります（${r.bad.map(fd).join("、")}）。</div>` : ""}
+  <div class="sum"><span class="lbl">${esc(r.ov.label)}</span><span class="pill ${pcls}">スコア ${r.ov.sc > 0 ? "+" : ""}${r.ov.sc}</span><span class="note">買い${r.ov.b}・売り${r.ov.s}・中立${r.ov.n}</span></div>
+  <div class="lamps" role="img" aria-label="16指標のランプ">${r.rows.map(z => `<i class="${cls(z[1])}"></i>`).join("")}</div>
+  ${ivHTML()}
+  <div class="fig" id="fig1"><svg id="ch1" role="img" aria-label="${name}のチャート"></svg></div><div class="note" id="chmsg"></div>
+  <div class="lg"><span><b style="background:#ff8a1c;height:8px"></b>陽線</span><span><b style="background:#f4f4f4;height:8px"></b>陰線</span><span><b style="background:#ff3df0"></b>5本線</span><span><b style="background:#35e04a"></b>25本線</span><span><b style="background:#7fb0ff"></b>75本線</span><span><b style="background:rgba(255,59,47,.35);height:8px"></b>陽雲</span><span><b style="background:rgba(58,209,74,.3);height:8px"></b>陰雲</span><span><b style="background:#d9a21b;height:8px"></b>出来高</span></div>
+  <div class="fig fig2" id="fig2"><svg id="ch2" role="img" aria-label="MACD"></svg></div>
+  <div class="lg"><span><b style="background:var(--ink)"></b>MACD</span><span><b style="background:#ff3df0"></b>シグナル</span><span>棒：差</span></div>
+  <h3>16指標の判定</h3>
+  <div class="ind">${r.rows.map(z => `<div><span>${esc(z[0])}</span><span class="sig ${cls(z[1])}">${z[1]}</span><span class="t">${esc(z[2])}</span></div>`).join("")}</div>
+  <h3>トレンドと期間</h3>
+  <div class="kv">${r.trend.map(z => `<div><span>${esc(z[0])}</span><span><b>${esc(z[1])}</b><br><span class="note">${esc(z[2])}</span></span></div>`).join("")}</div>
+  <h3>近くの価格帯</h3>
+  <div class="lv"><div class="r"><h4>上値の目安</h4>${r.lv.res.map(z => `<p><span>${esc(z[0])}</span><b>${fp(z[1])}</b></p>`).join("") || `<p class="note">なし</p>`}</div>
+  <div class="s"><h4>下値の目安</h4>${r.lv.sup.map(z => `<p><span>${esc(z[0])}</span><b>${fp(z[1])}</b></p>`).join("") || `<p class="note">なし</p>`}</div></div>
+  <h3>一目均衡表　これからの雲</h3>
+  <div class="kv"><div><span>${fd(f0[0])}</span><span>${cloud(f0)}</span></div><div><span>${fd(f1[0])}</span><span>${cloud(f1)}</span></div>
+  <div><span>雲のねじれ</span><span>${x.twist.map(fd).join("、") || "なし"}</span></div></div>
+  <details><summary>判定ルールと設定</summary>${T16.NAMES.map((n, i) => `<div><b>${n}</b>（${T16.RULES[i][0]}）${T16.RULES[i][1]}</div>`).join("")}
+  <div>総合は「買いの数−売りの数」で、+4以上=買いシグナル優勢、+1〜+3=やや買い、0=中立、−1〜−3=やや売り、−4以下=売りシグナル優勢。上昇が続くと、RSIなどの指標は「売り（過熱）」になりやすい点に注意。</div></details>
+  ${delBox}${foot()}`;
+}
+
+const IVS = [["1", "1分足"], ["2", "2分足"], ["3", "3分足"], ["4", "4分足"], ["5", "5分足"], ["10", "10分足"], ["15", "15分足"], ["30", "30分足"], ["60", "60分足"], ["D", "日足"], ["W", "週足"], ["M", "月足"]];
+const ivName = k => (IVS.find(v => v[0] === k) || IVS[9])[1];
+const JST = 9 * 3600;
+S.iv = (() => { try { return localStorage.getItem("t16iv") || "D"; } catch (e) { return "D"; } })();
+S.cd = {}; S.zoom = { n: 90, end: 0 };
+const defN = iv => iv === "D" ? 90 : iv === "W" ? 104 : iv === "M" ? 120 : 120;
+S.zoom.n = defN(S.iv);
+async function loadCD(code) {
+  if (S.cd[code] !== undefined) return;
+  S.cd[code] = null;
+  try { const r = await fetch(`data/${code}.json`, { cache: "no-cache" }); S.cd[code] = r.ok ? await r.json() : false; } catch (e) { S.cd[code] = false; }
+  analyze(code); render();
+}
+const toB = a => (a || []).map(r => ({ t: r[0], o: r[1], h: r[2], l: r[3], c: r[4], v: r[5] || 0 }));
+const dayK = t => Math.floor((t + JST) / 86400);
+function agg(rows, key) {
+  const out = []; let cur = null, ck = null;
+  for (const b of rows) {
+    const k = key(b);
+    if (k !== ck) { cur && out.push(cur); cur = { ...b }; ck = k; }
+    else { cur.h = Math.max(cur.h, b.h); cur.l = Math.min(cur.l, b.l); cur.c = b.c; cur.v += b.v; }
+  }
+  cur && out.push(cur); return out;
+}
+function dailyRows(code) {
+  const f = S.cd[code]; let rows = f ? toB(f["1d"]) : [];
+  const r = S.res[code]; const db = (r && r.bars) || [];
+  const last = rows.length ? dayK(rows[rows.length - 1].t) : -1;
+  for (const b of db) { const t = Date.parse(b.d + "T09:00:00+09:00") / 1000; if (dayK(t) > last) rows.push({ t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }); }
+  return rows;
+}
+function seriesFor(code) {
+  const f = S.cd[code], iv = S.iv;
+  if (iv === "D") return dailyRows(code);
+  if (iv === "W") { if (f && f["1wk"] && f["1wk"].length) return toB(f["1wk"]); return agg(dailyRows(code), b => Math.floor((dayK(b.t) + 3) / 7)); }
+  if (iv === "M") { if (f && f["1mo"] && f["1mo"].length) return toB(f["1mo"]); return agg(dailyRows(code), b => { const d = new Date((b.t + JST) * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }); }
+  if (!f) return null;
+  const n = +iv;
+  if (n === 60) return toB(f["60m"]);
+  const base = n % 5 === 0 ? toB(f["5m"]) : toB(f["1m"]);
+  if (n === 1 || n === 5) return base;
+  return agg(base, b => dayK(b.t) * 10000 + Math.floor(Math.floor(((b.t + JST) % 86400) / 60) / n));
+}
+const pad2 = v => String(v).padStart(2, "0");
+function tLabel(t, iv, first) {
+  const d = new Date((t + JST) * 1000), M = d.getUTCMonth() + 1, D = d.getUTCDate(), Y = d.getUTCFullYear();
+  if (iv === "M") return `${Y}/${M}`;
+  if (iv === "W") return `${String(Y).slice(2)}/${M}/${D}`;
+  if (iv === "D") return `${M}/${D}`;
+  const hm = `${d.getUTCHours()}:${pad2(d.getUTCMinutes())}`;
+  return first ? `${M}/${D} ${hm}` : hm;
+}
+function ind(rows) {
+  const C = rows.map(b => b.c), H = rows.map(b => b.h), L = rows.map(b => b.l), n = rows.length;
+  const sma = (p) => C.map((_, i) => { if (i < p - 1) return NaN; let s = 0; for (let k = i - p + 1; k <= i; k++) s += C[k]; return s / p; });
+  const mid = p => C.map((_, i) => { if (i < p - 1) return NaN; let a = -Infinity, b = Infinity; for (let k = i - p + 1; k <= i; k++) { a = Math.max(a, H[k]); b = Math.min(b, L[k]); } return (a + b) / 2; });
+  const tk = mid(9), kj = mid(26), b52 = mid(52);
+  const sAr = tk.map((v, i) => (v + kj[i]) / 2);
+  const sA = [], sB = [];
+  for (let i = 0; i < n + 25; i++) { const j = i - 25; sA.push(j >= 0 && j < n ? sAr[j] : NaN); sB.push(j >= 0 && j < n ? b52[j] : NaN); }
+  const ew = (x, sp) => { const a = 2 / (sp + 1), o = []; x.forEach((v, i) => o.push(i ? a * v + (1 - a) * o[i - 1] : v)); return o; };
+  const e12 = ew(C, 12), e26 = ew(C, 26), macd = e12.map((v, i) => v - e26[i]), sig = ew(macd, 9);
+  return { ma5: sma(5), ma25: sma(25), ma75: sma(75), sA, sB, macd, sig, hist: macd.map((v, i) => v - sig[i]) };
+}
+let ro1 = null, ro2 = null, rafQ = 0;
+function drawCharts(code) {
+  const svg1 = $("#ch1"), svg2 = $("#ch2"); if (!svg1) return;
+  loadCD(code);
+  const rows = seriesFor(code), iv = S.iv;
+  if (!rows || !rows.length) {
+    svg1.innerHTML = ""; svg2.innerHTML = "";
+    const m = $("#chmsg"); if (m) m.textContent = S.cd[code] === null ? "チャートのデータを読み込み中…" : `${ivName(iv)}のデータはまだありません。`;
+    return;
+  }
+  const m = $("#chmsg"); if (m) m.textContent = "";
+  const I = ind(rows), len = rows.length;
+  const css = getComputedStyle(document.body), col = v => css.getPropertyValue(v).trim();
+  const geo = () => {
+    S.zoom.n = Math.max(15, Math.min(S.zoom.n, Math.max(15, len)));
+    S.zoom.end = Math.max(0, Math.min(S.zoom.end, len - Math.min(S.zoom.n, len)));
+    const N = Math.min(S.zoom.n, len), e = len - 1 - S.zoom.end, s0 = e - N + 1;
+    const F = S.zoom.end === 0 ? Math.min(25, Math.round(N * 0.2)) : 0;
+    return { N, s0, e, F };
+  };
+  const draw1 = () => {
+    const W = svg1.clientWidth, Hh = svg1.clientHeight; if (!W) return;
+    const { N, s0, e, F } = geo();
+    const padR = W < 520 ? 44 : 56, padT = 10, padB = 22, w = W - padR - 6, hAll = Hh - padT - padB, h = hAll * 0.8, vh = hAll * 0.18;
+    let lo = Infinity, hi = -Infinity, vmax = 0;
+    for (let i = s0; i <= e; i++) { lo = Math.min(lo, rows[i].l); hi = Math.max(hi, rows[i].h); vmax = Math.max(vmax, rows[i].v); }
+    for (let i = s0; i <= e + F; i++) [I.sA[i], I.sB[i]].forEach(v => { if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+    const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+    const X = i => 6 + (i - s0 + 0.5) * w / (N + F), Y = v => padT + (hi - v) / (hi - lo) * h, bw = Math.max(1, w / (N + F) * 0.62);
+    const vy0 = padT + hAll, VY = v => vy0 - (vmax ? v / vmax * vh : 0);
+    let o = `<rect x="6" y="${padT}" width="${w}" height="${hAll}" fill="#141a35"/>`;
+    for (let i = s0; i < e + F; i++) {
+      const a1 = I.sA[i], b1 = I.sB[i], a2 = I.sA[i + 1], b2 = I.sB[i + 1];
+      if (![a1, b1, a2, b2].every(isFinite)) continue;
+      o += `<path d="M${X(i)} ${Y(a1)}L${X(i + 1)} ${Y(a2)}L${X(i + 1)} ${Y(b2)}L${X(i)} ${Y(b1)}Z" fill="${(a1 + a2) >= (b1 + b2) ? "rgba(255,59,47,.16)" : "rgba(58,209,74,.14)"}"/>`;
+    }
+    for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4, y = Y(v); o += `<line x1="6" x2="${6 + w}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.2)" stroke-dasharray="1 3"/><text x="${W - 4}" y="${y + 4}" text-anchor="end" font-size="11" fill="#dfe3ff">${(hi - lo < 50 ? v.toFixed(1) : Math.round(v).toLocaleString())}</text>`; }
+    o += `<line x1="6" x2="${6 + w}" y1="${vy0 - vh - 2}" y2="${vy0 - vh - 2}" stroke="rgba(255,255,255,.15)"/>`;
+    for (let i = s0; i <= e; i++) {
+      const b = rows[i], up = b.c >= b.o, c = up ? "#ff8a1c" : "#f4f4f4", xx = X(i);
+      const y1 = Y(Math.max(b.o, b.c)), y2 = Y(Math.min(b.o, b.c));
+      o += `<line x1="${xx}" x2="${xx}" y1="${Y(b.h)}" y2="${Y(b.l)}" stroke="${c}"/><rect x="${xx - bw / 2}" y="${y1}" width="${bw}" height="${Math.max(1, y2 - y1)}" fill="${c}"/>`;
+      if (b.v) o += `<rect x="${xx - bw / 2}" y="${VY(b.v)}" width="${bw}" height="${vy0 - VY(b.v)}" fill="#d9a21b" opacity=".75"/>`;
+    }
+    const line = (arr, c, wd) => { let p = ""; for (let i = s0; i <= e; i++) { const v = arr[i]; if (isFinite(v)) p += (p ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); } return p ? `<path d="${p}" fill="none" stroke="${c}" stroke-width="${wd}"/>` : ""; };
+    o += line(I.ma5, "#ff3df0", 1.4) + line(I.ma25, "#35e04a", 1.5) + line(I.ma75, "#7fb0ff", 1.5);
+    const step = Math.max(1, Math.round((N + F) / (W < 520 ? 4 : 6)));
+    let prevDay = null;
+    for (let i = s0; i <= e; i += step) {
+      const dk = dayK(rows[i].t), first = prevDay !== null && dk !== prevDay || i === s0;
+      prevDay = dk;
+      o += `<text x="${Math.max(X(i), 9)}" y="${Hh - 6}" font-size="11" text-anchor="${i === s0 ? "start" : "middle"}" fill="#dfe3ff">${tLabel(rows[i].t, iv, first && !"DWM".includes(iv))}</text>`;
+    }
+    const lb = rows[e];
+    o += `<text x="10" y="${padT + 14}" font-size="12" fill="#dfe3ff">${esc(ivName(iv))}　${tLabel(lb.t, iv, true)}　終 ${fp(lb.c)}</text>`;
+    svg1.innerHTML = o;
+  };
+  const draw2 = () => {
+    const W = svg2.clientWidth, Hh = svg2.clientHeight; if (!W) return;
+    const { N, s0, e, F } = geo();
+    const padR = W < 520 ? 44 : 56, w = W - padR - 6, h = Hh - 16;
+    let m = 0; for (let i = s0; i <= e; i++) m = Math.max(m, Math.abs(I.macd[i]), Math.abs(I.sig[i]), Math.abs(I.hist[i]));
+    m = m || 1;
+    const X = i => 6 + (i - s0 + 0.5) * w / (N + F), Y = v => 8 + (m - v) / (2 * m) * h, bw = Math.max(1, w / (N + F) * 0.62);
+    let o = `<rect x="6" y="0" width="${w}" height="${Hh}" fill="#141a35"/><line x1="6" x2="${6 + w}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(255,255,255,.25)"/><text x="${W - 4}" y="${Y(0) + 4}" text-anchor="end" font-size="11" fill="${col("--mute")}">0</text>`;
+    for (let i = s0; i <= e; i++) { const v = I.hist[i]; o += `<rect x="${X(i) - bw / 2}" y="${Math.min(Y(v), Y(0))}" width="${bw}" height="${Math.abs(Y(v) - Y(0))}" fill="${v >= 0 ? col("--up") : col("--dn")}" opacity=".45"/>`; }
+    const line = (arr, c) => { let p = ""; for (let i = s0; i <= e; i++) p += (p ? "L" : "M") + X(i).toFixed(1) + " " + Y(arr[i]).toFixed(1); return `<path d="${p}" fill="none" stroke="${c}" stroke-width="1.5"/>`; };
+    o += line(I.macd, "#f4f4f4") + line(I.sig, "#ff3df0");
+    svg2.innerHTML = o;
+  };
+  const redraw = () => { if (rafQ) return; rafQ = requestAnimationFrame(() => { rafQ = 0; draw1(); draw2(); }); };
+  ro1 && ro1.disconnect(); ro2 && ro2.disconnect();
+  ro1 = new ResizeObserver(draw1); ro1.observe(svg1); ro2 = new ResizeObserver(draw2); ro2.observe(svg2);
+  [$("#fig1"), $("#fig2")].forEach(el => zoomBind(el, redraw, () => len));
+}
+function zoomBind(el, redraw, lenF) {
+  if (!el) return;
+  const P = new Map(); let z0 = null;
+  const snap = () => { z0 = { n: Math.min(S.zoom.n, lenF()), end: S.zoom.end, pts: [...P.values()].map(p => ({ ...p })), w: el.clientWidth }; };
+  el.onpointerdown = e => { try { el.setPointerCapture(e.pointerId); } catch (x) {} P.set(e.pointerId, { x: e.clientX, y: e.clientY }); snap(); };
+  el.onpointermove = e => {
+    if (!P.has(e.pointerId) || !z0) return;
+    P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pts = [...P.values()];
+    if (pts.length >= 2 && z0.pts.length >= 2) {
+      const d0 = Math.hypot(z0.pts[0].x - z0.pts[1].x, z0.pts[0].y - z0.pts[1].y) || 1, d1 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      S.zoom.n = Math.round(z0.n * d0 / d1);
+    } else if (pts.length === 1 && z0.pts.length === 1) {
+      const dx = pts[0].x - z0.pts[0].x; S.zoom.end = z0.end + Math.round(dx / (z0.w / z0.n));
+    }
+    redraw();
+  };
+  const up = e => { P.delete(e.pointerId); snap(); };
+  el.onpointerup = up; el.onpointercancel = up;
+  el.onwheel = e => { e.preventDefault(); S.zoom.n = Math.round(Math.min(S.zoom.n, lenF()) * (e.deltaY > 0 ? 1.15 : 1 / 1.15)); redraw(); };
+}
+function ivHTML() {
+  return `<div class="ivw"><button type="button" class="ivb" id="ivb" aria-expanded="${!!S.ivOpen}">${esc(ivName(S.iv))} ▾</button><span class="note">ピンチで拡大・縮小、横になぞると過去へ</span></div>`
+    + (S.ivOpen ? `<div class="ivg">${IVS.map(([k, l]) => `<button type="button" data-iv="${k}"${k === S.iv ? ' class="on"' : ""}>${l}</button>`).join("")}</div>` : "");
+}
+function drawChartsOld(code) {
+  const r = S.res[code]; if (!r || !r.x) return;
+  const x = r.x, T = x.T, N = Math.min(90, T + 1), s0 = T + 1 - N, F = 25;
+  const css = getComputedStyle(document.body), col = v => css.getPropertyValue(v).trim();
+  const svg1 = $("#ch1"), svg2 = $("#ch2");
+  const draw1 = () => {
+    const W = svg1.clientWidth, H = svg1.clientHeight; if (!W) return;
+    const padR = W < 520 ? 44 : 56, padT = 10, padB = 22, w = W - padR - 6, h = H - padT - padB;
+    const sA = [], sB = [];
+    for (let i = 0; i < N + F; i++) { const j = s0 + i; if (j <= T) { sA.push(x.sA[j]); sB.push(x.sB[j]); } else { sA.push(x.sAr[j - 25]); sB.push(x.sBr[j - 25]); } }
+    let lo = Infinity, hi = -Infinity;
+    for (let i = s0; i <= T; i++) { lo = Math.min(lo, x.L[i]); hi = Math.max(hi, x.H[i]); }
+    [...sA, ...sB].forEach(v => { if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+    const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+    const X = i => 6 + (i + 0.5) * w / (N + F), Y = v => padT + (hi - v) / (hi - lo) * h, bw = Math.max(1.5, w / (N + F) * 0.62);
+    let o = `<rect x="6" y="${padT}" width="${w}" height="${h}" fill="#141a35"/>`;
+    for (let i = 0; i < N + F - 1; i++) {
+      const a1 = sA[i], b1 = sB[i], a2 = sA[i + 1], b2 = sB[i + 1];
+      if (![a1, b1, a2, b2].every(isFinite)) continue;
+      o += `<path d="M${X(i)} ${Y(a1)}L${X(i + 1)} ${Y(a2)}L${X(i + 1)} ${Y(b2)}L${X(i)} ${Y(b1)}Z" fill="${(a1 + a2) >= (b1 + b2) ? "rgba(255,59,47,.16)" : "rgba(58,209,74,.14)"}"/>`;
+    }
+    const ticks = 4;
+    for (let k = 0; k <= ticks; k++) { const v = lo + (hi - lo) * k / ticks, y = Y(v); o += `<line x1="6" x2="${6 + w}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.2)" stroke-dasharray="1 3"/><text x="${W - 4}" y="${y + 4}" text-anchor="end" font-size="11" fill="#dfe3ff">${Math.round(v).toLocaleString()}</text>`; }
+    o += `<line x1="${X(N - 0.5)}" x2="${X(N - 0.5)}" y1="${padT}" y2="${padT + h}" stroke="${col("--mute")}" stroke-dasharray="2 3"/>`;
+    for (let i = 0; i < N; i++) {
+      const j = s0 + i, up = x.C[j] >= x.O[j], c = up ? "#ff8a1c" : "#f4f4f4", xx = X(i);
+      const y1 = Y(Math.max(x.O[j], x.C[j])), y2 = Y(Math.min(x.O[j], x.C[j]));
+      o += `<line x1="${xx}" x2="${xx}" y1="${Y(x.H[j])}" y2="${Y(x.L[j])}" stroke="${c}"/><rect x="${xx - bw / 2}" y="${y1}" width="${bw}" height="${Math.max(1, y2 - y1)}" fill="${c}"/>`;
+    }
+    const line = (arr, c, wd) => { let p = ""; for (let i = 0; i < N; i++) { const v = arr[s0 + i]; if (isFinite(v)) p += (p ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); } return `<path d="${p}" fill="none" stroke="${c}" stroke-width="${wd}"/>`; };
+    o += line(x.ma5, "#ff3df0", 1.4) + line(x.ma25, "#35e04a", 1.5) + line(x.ma75, "#7fb0ff", 1.5);
+    for (let i = 0; i < N; i++) o += `<circle cx="${X(i)}" cy="${Y(x.sar[s0 + i])}" r="1.4" fill="${col("--mute")}"/>`;
+    const step = W < 520 ? 30 : 20;
+    for (let i = 0; i < N + F; i += step) { const lab = i < N ? fd(x.D[s0 + i]) : fd(x.futDates[i - N]); o += `<text x="${Math.max(X(i), 9)}" y="${H - 6}" font-size="11" text-anchor="${i === 0 ? "start" : "middle"}" fill="#dfe3ff">${lab}</text>`; }
+    svg1.innerHTML = o;
+  };
+  const draw2 = () => {
+    const W = svg2.clientWidth, H = svg2.clientHeight; if (!W) return;
+    const padR = W < 520 ? 44 : 56, w = W - padR - 6, h = H - 16;
+    let m = 0; for (let i = s0; i <= T; i++) m = Math.max(m, Math.abs(x.macd[i]), Math.abs(x.sig[i]), Math.abs(x.hist[i]));
+    m = m || 1;
+    const X = i => 6 + (i + 0.5) * w / (N + F), Y = v => 8 + (m - v) / (2 * m) * h, bw = Math.max(1.5, w / (N + F) * 0.62);
+    let o = `<rect x="6" y="0" width="${w}" height="${H}" fill="#141a35"/><line x1="6" x2="${6 + w}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(255,255,255,.25)"/><text x="${W - 4}" y="${Y(0) + 4}" text-anchor="end" font-size="11" fill="${col("--mute")}">0</text>`;
+    for (let i = 0; i < N; i++) { const v = x.hist[s0 + i]; o += `<rect x="${X(i) - bw / 2}" y="${Math.min(Y(v), Y(0))}" width="${bw}" height="${Math.abs(Y(v) - Y(0))}" fill="${v >= 0 ? col("--up") : col("--dn")}" opacity=".45"/>`; }
+    const line = (arr, c) => { let p = ""; for (let i = 0; i < N; i++) p += (p ? "L" : "M") + X(i).toFixed(1) + " " + Y(arr[s0 + i]).toFixed(1); return `<path d="${p}" fill="none" stroke="${c}" stroke-width="1.5"/>`; };
+    o += line(x.macd, "#f4f4f4") + line(x.sig, "#ff3df0");
+    svg2.innerHTML = o;
+  };
+  ro1 && ro1.disconnect(); ro2 && ro2.disconnect();
+  ro1 = new ResizeObserver(draw1); ro1.observe(svg1); ro2 = new ResizeObserver(draw2); ro2.observe(svg2);
+}
+
+function render() {
+  if (S.dragging) { S.pend = true; return; }
+  const h = location.hash.replace(/^#/, "");
+  const v = $("#view");
+  const ups = Object.values(S.meta).filter(Boolean).map(m => m.updated).filter(Boolean).sort();
+  $("#upd").textContent = ups.length ? "更新 " + new Date(ups[ups.length - 1]).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : (S.loaded ? "" : "読み込み中…");
+  const focusQ = document.activeElement && document.activeElement.id === "q", qv = $("#q") ? $("#q").value : "";
+  const msg = $("#msg") ? $("#msg").outerHTML : "";
+  if (h.startsWith("s") && h.length > 1) { v.innerHTML = detailView(h.slice(1)); drawCharts(h.slice(1)); }
+  else { v.innerHTML = listView(); if ($("#q")) { $("#q").value = qv; if (focusQ) $("#q").focus(); } }
+  if (msg && $("#msg")) $("#msg").outerHTML = msg;
+}
+
+function say(t, err) { const m = $("#msg"); if (m) { m.textContent = t; m.className = "msg" + (err ? " err" : ""); } }
+
+async function saveItems(items) {
+  try { localStorage.setItem("t16watch", JSON.stringify(items)); } catch (e) {}
+  S.items = items; for (const i of items) if (i.code) watchCode(i.code); render(); return true;
+}
+
+document.addEventListener("submit", async ev => {
+  if (ev.target.id !== "addf") return;
+  ev.preventDefault();
+  const q = ($("#q").value || "").normalize("NFKC").trim();
+  if (!q) { say("銘柄名か証券コードを入れてください", true); return; }
+  if (S.lmap) {
+    const cq = q.replace(/\.T$/i, "").toUpperCase();
+    if (S.lmap.get(cq)) { addPick(cq); return; }
+    const sg = sugs(q);
+    if (sg.length === 1 || (sg.length && nz(sg[0][1]) === nz(q))) { addPick(sg[0][0]); return; }
+    if (sg.length > 1) { S.sugOpen = true; updSug(); say("候補から選んでください", true); return; }
+  }
+  say(`「${q}」は見つからないか、まだ対応していない銘柄です`, true);
+});
+document.addEventListener("click", async ev => {
+  if (!ev.target.closest(".addw") && S.sugOpen) { S.sugOpen = false; updSug(); }
+  const t = ev.target.closest("button"); if (!t) return;
+  if (t.dataset.c) { addPick(t.dataset.c); return; }
+  if (t.id === "ivb") { S.ivOpen = !S.ivOpen; render(); return; }
+  if (t.dataset.iv) { S.iv = t.dataset.iv; S.ivOpen = false; S.zoom = { n: defN(S.iv), end: 0 }; try { localStorage.setItem("t16iv", S.iv); } catch (e) {} render(); return; }
+  if (t.dataset.del) {
+    const k = t.dataset.del, it = S.items.find(i => i.code === k || i.id === k);
+    S.openK = null;
+    if (await saveItems(S.items.filter(i => i.code !== k && i.id !== k))) say(`「${(it && (it.name || it.q)) || k}」を削除しました`);
+    return;
+  }
+  if (t.dataset.sort) { S.sort = t.dataset.sort; try { localStorage.setItem("t16sort", S.sort); } catch (e) {} render(); }
+  if (t.id === "delb") { S.confirmDel = true; render(); }
+  if (t.id === "delno") { S.confirmDel = false; render(); }
+  if (t.id === "delok") {
+    const key = location.hash.slice(2);
+    const items = S.items.filter(i => i.code !== key && i.id !== key);
+    S.confirmDel = false;
+    if (await saveItems(items)) location.hash = "";
+  }
+});
+const LP = { t: null, el: null, on: false, just: false };
+const keyOf = el => (el.getAttribute("href") || "").slice(2);
+function lpReset() { clearTimeout(LP.t); LP.el = null; LP.on = false; }
+function lpStart() {
+  if (!LP.el) return;
+  if (S.sort !== "add") { say("並び替えは「登録順」のときにできます", true); lpReset(); return; }
+  document.querySelectorAll(".sw.open").forEach(e => e.classList.remove("open")); S.openK = null;
+  LP.cards = [...document.querySelectorAll(".rows .sw")];
+  LP.from = LP.to = LP.cards.indexOf(LP.el);
+  if (LP.from < 0) { lpReset(); return; }
+  LP.mids = LP.cards.map(c => { const r = c.getBoundingClientRect(); return r.top + r.height / 2; });
+  LP.h = LP.el.getBoundingClientRect().height;
+  LP.on = true; S.dragging = true; LP.el.classList.add("drag");
+  try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
+}
+document.addEventListener("pointerdown", ev => {
+  const el = ev.target.closest(".rows .sw"); if (!el || ev.button > 0 || ev.target.closest(".swdel")) return;
+  lpReset(); LP.el = el; LP.x0 = ev.clientX; LP.y0 = ev.clientY;
+  LP.t = setTimeout(lpStart, 450);
+});
+document.addEventListener("pointermove", ev => {
+  if (!LP.el) return;
+  const dx = ev.clientX - LP.x0, dy = ev.clientY - LP.y0;
+  if (!LP.on) {
+    if (SW.on) { SW.x = Math.min(0, Math.max(-130, SW.base + dx)); SW.card.style.transform = `translateX(${SW.x}px)`; ev.preventDefault(); return; }
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      clearTimeout(LP.t); SW.on = true; S.dragging = true; SW.wrap = LP.el; SW.card = LP.el.querySelector(".card");
+      SW.base = SW.x = LP.el.classList.contains("open") ? -88 : 0; SW.card.style.transition = "none"; return;
+    }
+    if (Math.hypot(dx, dy) > 8) lpReset(); return;
+  }
+  ev.preventDefault();
+  LP.el.style.transform = `translateY(${dy}px)`;
+  const cur = LP.mids[LP.from] + dy; let to = 0;
+  LP.mids.forEach((m, i) => { if (i !== LP.from && m < cur) to++; });
+  LP.to = to;
+  LP.cards.forEach((c, i) => {
+    if (i === LP.from) return;
+    const s = LP.from < to && i > LP.from && i <= to ? -LP.h : to < LP.from && i >= to && i < LP.from ? LP.h : 0;
+    c.style.transform = s ? `translateY(${s}px)` : "";
+  });
+}, { passive: false });
+document.addEventListener("touchmove", ev => { if (LP.on) ev.preventDefault(); }, { passive: false });
+document.addEventListener("contextmenu", ev => { if (ev.target.closest(".rows .card")) ev.preventDefault(); });
+const SW = { on: false };
+async function lpEnd() {
+  if (SW.on) {
+    const open = SW.x < -44, k = SW.wrap.dataset.k;
+    SW.card.style.transition = ""; SW.card.style.transform = "";
+    document.querySelectorAll(".sw.open").forEach(e => { if (e !== SW.wrap) e.classList.remove("open"); });
+    SW.wrap.classList.toggle("open", open); S.openK = open ? k : null;
+    SW.on = false; lpReset(); S.dragging = false; LP.just = true; setTimeout(() => { LP.just = false; }, 400);
+    if (S.pend) { S.pend = false; render(); }
+    return;
+  }
+  if (!LP.on) { lpReset(); return; }
+  const from = LP.from, to = LP.to;
+  LP.cards.forEach(c => { c.style.transform = ""; c.classList.remove("drag"); });
+  lpReset(); S.dragging = false; LP.just = true; setTimeout(() => { LP.just = false; }, 400);
+  if (from !== to) {
+    const items = [...S.items]; const [m] = items.splice(from, 1); items.splice(to, 0, m);
+    S.items = items; render();
+    await saveItems(items);
+  } else render();
+}
+document.addEventListener("pointerup", lpEnd);
+document.addEventListener("click", ev => { const c = ev.target.closest(".card[data-h]"); if (c && !ev.defaultPrevented) location.hash = c.dataset.h; });
+document.addEventListener("keydown", ev => { const c = ev.target.closest && ev.target.closest(".card[data-h]"); if (c && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); location.hash = c.dataset.h; } });
+document.addEventListener("selectstart", ev => { if (ev.target.closest && ev.target.closest(".rows")) ev.preventDefault(); });
+document.addEventListener("pointercancel", lpEnd);
+document.addEventListener("click", ev => {
+  const ow = document.querySelector(".sw.open");
+  if (ow && !LP.just && !ev.target.closest(".swdel")) { ev.preventDefault(); ev.stopPropagation(); ow.classList.remove("open"); S.openK = null; return; }
+  if (LP.just && ev.target.closest(".card")) { ev.preventDefault(); ev.stopPropagation(); LP.just = false; } }, true);
+addEventListener("hashchange", () => { S.confirmDel = false; S.ivOpen = false; S.zoom = { n: defN(S.iv), end: 0 }; render(); scrollTo(0, 0); });
+try { S.sort = localStorage.getItem("t16sort") || "add"; } catch (e) {}
+fetch("stocks.json").then(r => r.json()).then(a => { if (!Array.isArray(a)) return; S.list = a; S.lmap = new Map(a.map(x => [x[0], x])); render(); }).catch(() => {});
+document.addEventListener("input", ev => { if (ev.target.id !== "q") return; S.qv = ev.target.value; S.sugOpen = true; updSug(); });
+document.addEventListener("focusin", ev => { if (ev.target.id === "q" && S.qv) { S.sugOpen = true; updSug(); } });
+render();
+setInterval(() => { fetch("data/index.json", { cache: "no-cache" }).then(r => r.json()).then(ix => { if (ix.u !== S.ixu) { S.cd = {}; applyIndex(ix); } }).catch(() => {}); }, 10 * 60e3);
+function applyIndex(ix) {
+  S.ixu = ix.u; S.meta = {};
+  for (const [c, m] of Object.entries(ix.codes || {})) S.meta[c] = { ...m, updated: ix.u };
+  S.loaded = true;
+  for (const i of S.items) if (i.code && S.meta[i.code]) watchCode(i.code);
+  render();
+}
+(async () => {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem("t16watch") || "null"); } catch (e) {}
+  try {
+    const ix = await (await fetch("data/index.json", { cache: "no-cache" })).json();
+    S.items = Array.isArray(saved) ? saved : (ix.order || Object.keys(ix.codes || {})).map(code => ({ id: code, q: code, code, name: ix.codes[code].name, added: ix.u }));
+    applyIndex(ix);
+  } catch (e) { S.loaded = true; render(); say("データを読み込めませんでした。通信状況を確認してください", true); }
+})();
+}
+</script>
+</body>
+</html>
