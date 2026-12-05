@@ -1,0 +1,30 @@
+name: 会社ロゴを更新
+
+on:
+  schedule:
+    - cron: "0 20 1 * *"   # 毎月2日 5:00 JST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  logos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 scripts/logos.py
+      - name: 変更を保存して公開し直す
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add site/logo
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "会社ロゴを更新" && git push
+          gh workflow run update.yml --ref main
