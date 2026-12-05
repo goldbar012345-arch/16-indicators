@@ -1,22 +1,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 銘柄ごとの掲示板: boards/<銘柄コード>/posts/<書き込み>
+    // 掲示板: boards/<銘柄コード>/posts/<書き込み>。誰でも読める。書き込みは消せない・直せない
     match /boards/{code}/posts/{id} {
       allow read: if true;
       allow create: if request.auth != null
         && code.matches('^[0-9A-Z]{4}$')
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'photo', 'text', 'ts'])
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts'])
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 20
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 500
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 60
-        && (request.resource.data.photo == null || request.resource.data.photo is string)
         && request.resource.data.ts == request.time;
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
-      allow update: if false;
+      allow update, delete: if false;
+    }
+    // 各ユーザーのニックネームとブロック一覧。本人だけが読み書きできる
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'blocked', 'bnames'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 20
+        && request.resource.data.blocked is list
+        && request.resource.data.blocked.size() <= 500
+        && request.resource.data.bnames is map;
+      allow delete: if false;
     }
   }
 }

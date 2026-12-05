@@ -54,12 +54,15 @@ html[lang=en] .rt{margin-left:.35em}
 .bbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .bbar button,.bform button{min-height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
 .bform button{background:#3ecfb2;border-color:#3ecfb2;color:#0b1715}
-.bme{display:inline-flex;align-items:center;gap:6px}.bme img,.bh img,.bh i{width:26px;height:26px;border-radius:50%;flex:none;background:var(--line)}
+.bme{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.bme button,.bh button{min-height:0;padding:2px 10px;font-size:12px;font-weight:400}
+.bh i{width:26px;height:26px;border-radius:50%;flex:none;background:#3a3f46;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700}
+.bh .bts{margin-left:auto}.bname input{flex:1;min-width:0;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+.bblk{margin-top:12px}.bblk .brow{margin:6px 0}
 .bform textarea{width:100%;box-sizing:border-box;min-height:80px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;resize:vertical}
 .brow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 12px}
 .blist{display:flex;flex-direction:column;gap:8px}
 .bpost{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
-.bh{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13px}.bh .bdel{margin-left:auto;border:0;background:none;color:#e5484d;cursor:pointer;font:inherit}
+.bh{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13px;flex-wrap:wrap}.bh .bblock{border:1px solid var(--line);background:none;color:var(--mute,#9a9fa6);border-radius:999px;cursor:pointer}
 .bt{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6}
 .berr{color:#e5484d}
 </style>
@@ -1613,7 +1616,7 @@ function applyIndex(ix) {
 })();
 </script>
 <script type="module">
-// 銘柄ごとの掲示板（Googleログイン・Firebase）。設定は FB_CONFIG に入れる
+// 銘柄ごとの掲示板（Googleログイン・Firebase）。書き込みは消せない・直せない。名前はニックネーム、ブロックは各自。
 const FB_CONFIG = {
   apiKey: "AIzaSyBJy_h8zdA0n7WI11-00DaGaXY4EFDwq2w",
   authDomain: "indicators-85aa5.firebaseapp.com",
@@ -1625,21 +1628,33 @@ const FB_CONFIG = {
 const FB_VERS = ["13.4.0", "12.6.0", "11.10.0", "10.14.1"];
 const el = document.getElementById("board");
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let fb = null, cur = null, unsub = null, posts = [], user = null, err = "", busy = false, last = 0;
+const tag = uid => "#" + String(uid || "").slice(0, 4);
+let fb = null, cur = null, unsub = null, posts = [], user = null, prof = null, err = "", busy = false, last = 0, editName = false;
 Object.assign(window.T16DYN = window.T16DYN || {}, { "掲示板": "Board", "Googleでログイン": "Sign in with Google", "ログアウト": "Sign out", "投稿": "Post",
-  "でログイン中": " — signed in", "まだ書き込みはありません。": "No posts yet.", "掲示板は準備中です。": "The board is being set up.",
-  "書き込むにはGoogleでログインしてください。": "Sign in with Google to post.", "削除": "Delete", "読み込み中…": "Loading…",
-  "500文字まで。ほかの人を傷つける書き込みや個人情報は書かないでください。": "Up to 500 characters. No abuse or personal information, please." });
-el.innerHTML = `<h3>掲示板</h3><div class="bbar"></div><form class="bform" hidden><textarea maxlength="500" rows="3" placeholder="この銘柄について書き込む"></textarea>
-<div class="brow"><span class="note">500文字まで。ほかの人を傷つける書き込みや個人情報は書かないでください。</span><button type="submit">投稿</button></div></form><div class="berr note"></div><div class="blist"></div>`;
-const bar = el.querySelector(".bbar"), form = el.querySelector(".bform"), ta = form.querySelector("textarea"), list = el.querySelector(".blist"), errEl = el.querySelector(".berr");
+  "まだ書き込みはありません。": "No posts yet.", "書き込むにはGoogleでログインしてください。": "Sign in with Google to post.", "読み込み中…": "Loading…",
+  "ブロック": "Block", "解除": "Unblock", "変更": "Change", "保存": "Save", "名前：": "Name: ", "ニックネームを決めてください（20文字まで）": "Choose a nickname (up to 20 characters)",
+  "書き込みは後から消したり直したりできません。ほかの人を傷つける書き込みや個人情報は書かないでください。": "Posts can't be deleted or edited later. No abuse or personal information, please." });
+el.innerHTML = `<h3>掲示板</h3><div class="bbar"></div>
+<form class="bname" hidden><span class="note">ニックネームを決めてください（20文字まで）</span><div class="brow"><input maxlength="20" placeholder="ニックネーム"><button type="submit">保存</button></div></form>
+<form class="bform" hidden><textarea maxlength="500" rows="3" placeholder="この銘柄について書き込む（500文字まで）"></textarea>
+<div class="brow"><span class="note">書き込みは後から消したり直したりできません。ほかの人を傷つける書き込みや個人情報は書かないでください。</span><button type="submit">投稿</button></div></form>
+<div class="berr note"></div><div class="blist"></div><div class="bblk"></div>`;
+const $ = s => el.querySelector(s);
+const bar = $(".bbar"), nform = $(".bname"), nin = nform.querySelector("input"), form = $(".bform"), ta = form.querySelector("textarea"), list = $(".blist"), errEl = $(".berr"), blk = $(".bblk");
 const when = t => { if (!t) return "たった今"; const d = t.toDate ? t.toDate() : new Date(t); return d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+const blocked = () => new Set((prof && prof.blocked) || []);
 function paint() {
-  if (!FB_CONFIG) { bar.innerHTML = `<p class="note">掲示板は準備中です。</p>`; form.hidden = true; list.innerHTML = ""; return; }
-  bar.innerHTML = user ? `<span class="bme">${user.photoURL ? `<img src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : ""}<b>${esc(user.displayName || "")}</b><span>でログイン中</span></span><button type="button" class="bout">ログアウト</button>`
+  const hasName = !!(prof && prof.name);
+  bar.innerHTML = user ? (hasName ? `<span class="bme"><span>名前：</span><b>${esc(prof.name)}</b><span class="note">${tag(user.uid)}</span><button type="button" class="bren">変更</button></span>` : `<span></span>`) + `<button type="button" class="bout">ログアウト</button>`
     : `<span class="note">書き込むにはGoogleでログインしてください。</span><button type="button" class="bin">Googleでログイン</button>`;
-  form.hidden = !user; errEl.textContent = err;
-  list.innerHTML = posts === null ? `<p class="note">読み込み中…</p>` : posts.length ? posts.map(p => `<div class="bpost"><div class="bh">${p.photo ? `<img src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer">` : `<i></i>`}<b>${esc(p.name || "名無し")}</b><span class="note">${when(p.ts)}</span>${user && p.uid === user.uid ? `<button type="button" class="bdel" data-id="${esc(p.id)}">削除</button>` : ""}</div><div class="bt">${esc(p.text)}</div></div>`).join("") : `<p class="note">まだ書き込みはありません。</p>`;
+  nform.hidden = !user || prof === null || (hasName && !editName);
+  form.hidden = !user || !hasName || editName;
+  errEl.textContent = err;
+  const bl = blocked();
+  const vis = posts === null ? null : posts.filter(p => !bl.has(p.uid));
+  list.innerHTML = vis === null ? `<p class="note">読み込み中…</p>` : vis.length ? vis.map(p => `<div class="bpost"><div class="bh"><i>${esc((p.name || "?").slice(0, 1))}</i><b>${esc(p.name || "名無し")}</b><span class="note">${tag(p.uid)}</span><span class="note bts">${when(p.ts)}</span>${user && p.uid !== user.uid ? `<button type="button" class="bblock" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}">ブロック</button>` : ""}</div><div class="bt">${esc(p.text)}</div></div>`).join("") : `<p class="note">まだ書き込みはありません。</p>`;
+  const bn = (prof && prof.bnames) || {};
+  blk.innerHTML = user && bl.size ? `<details><summary>ブロック中のユーザー（${bl.size}人）</summary>${[...bl].map(u => `<div class="brow"><span>${esc(bn[u] || "")}<span class="note">${tag(u)}</span></span><button type="button" class="bunb" data-uid="${esc(u)}">解除</button></div>`).join("")}</details>` : "";
 }
 async function init() {
   if (fb) return fb;
@@ -1651,7 +1666,12 @@ async function init() {
   if (!app) throw lastErr;
   const a = app.initializeApp(FB_CONFIG);
   fb = { auth, fs, A: auth.getAuth(a), D: fs.getFirestore(a) };
-  auth.onAuthStateChanged(fb.A, u => { user = u; paint(); });
+  let pu = null;
+  auth.onAuthStateChanged(fb.A, u => {
+    user = u; prof = u ? null : undefined; if (pu) { pu(); pu = null; }
+    if (u) pu = fs.onSnapshot(fs.doc(fb.D, "users", u.uid), d => { prof = d.exists() ? d.data() : {}; paint(); }, () => { prof = {}; paint(); });
+    paint();
+  });
   return fb;
 }
 async function sub(code) {
@@ -1663,24 +1683,41 @@ async function sub(code) {
     unsub = fs.onSnapshot(q, s => { posts = s.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })); paint(); }, e => { err = "読み込めませんでした（" + e.code + "）"; posts = []; paint(); });
   } catch (e) { err = "掲示板を読み込めませんでした"; posts = []; paint(); }
 }
-window.T16Board = code => { if (code === cur) return; cur = code; err = ""; ta.value = ""; if (FB_CONFIG) sub(code); else paint(); };
+async function saveProf(patch) {
+  const p = { name: (prof && prof.name) || "", blocked: (prof && prof.blocked) || [], bnames: (prof && prof.bnames) || {}, ...patch };
+  await fb.fs.setDoc(fb.fs.doc(fb.D, "users", user.uid), p);
+}
+window.T16Board = code => { if (code === cur) return; cur = code; err = ""; ta.value = ""; sub(code); };
 el.addEventListener("click", async e => {
-  if (!fb && FB_CONFIG && (e.target.closest(".bin") || e.target.closest(".bout"))) await init();
-  if (e.target.closest(".bin")) {
-    const P = new fb.auth.GoogleAuthProvider();
-    try { await fb.auth.signInWithPopup(fb.A, P); } catch (x) { if (/popup/.test(x.code || "")) fb.auth.signInWithRedirect(fb.A, P); else { err = "ログインできませんでした（" + (x.code || x.message) + "）"; paint(); } }
-  } else if (e.target.closest(".bout")) fb.auth.signOut(fb.A);
-  else if (e.target.closest(".bdel")) {
-    const id = e.target.closest(".bdel").dataset.id;
-    try { await fb.fs.deleteDoc(fb.fs.doc(fb.D, "boards", cur, "posts", id)); } catch (x) { err = "削除できませんでした"; paint(); }
-  }
+  const t = e.target;
+  if (!fb && (t.closest(".bin") || t.closest(".bout"))) await init();
+  try {
+    if (t.closest(".bin")) {
+      const P = new fb.auth.GoogleAuthProvider();
+      try { await fb.auth.signInWithPopup(fb.A, P); } catch (x) { if (/popup/.test(x.code || "")) fb.auth.signInWithRedirect(fb.A, P); else throw x; }
+    } else if (t.closest(".bout")) { editName = false; await fb.auth.signOut(fb.A); }
+    else if (t.closest(".bren")) { editName = true; nin.value = prof.name || ""; paint(); nin.focus(); }
+    else if (t.closest(".bblock")) {
+      const b = t.closest(".bblock"), bl = blocked(); bl.add(b.dataset.uid);
+      await saveProf({ blocked: [...bl].slice(-500), bnames: { ...((prof && prof.bnames) || {}), [b.dataset.uid]: (b.dataset.name || "").slice(0, 20) } });
+    } else if (t.closest(".bunb")) {
+      const u = t.closest(".bunb").dataset.uid, bl = blocked(); bl.delete(u);
+      const bn = { ...((prof && prof.bnames) || {}) }; delete bn[u];
+      await saveProf({ blocked: [...bl], bnames: bn });
+    }
+  } catch (x) { err = "うまくいきませんでした（" + (x.code || x.message) + "）"; paint(); }
+});
+nform.addEventListener("submit", async e => {
+  e.preventDefault(); const n = nin.value.trim().slice(0, 20); if (!n || !user) return;
+  try { await saveProf({ name: n }); editName = false; err = ""; } catch (x) { err = "保存できませんでした（" + (x.code || x.message) + "）"; }
+  paint();
 });
 form.addEventListener("submit", async e => {
-  e.preventDefault(); const t = ta.value.trim(); if (!t || busy || !user) return;
+  e.preventDefault(); const t = ta.value.trim(); if (!t || busy || !user || !prof || !prof.name) return;
   if (Date.now() - last < 20000) { err = "連続の書き込みは20秒あけてください"; paint(); return; }
   busy = true; err = "";
   try {
-    await fb.fs.addDoc(fb.fs.collection(fb.D, "boards", cur, "posts"), { uid: user.uid, name: (user.displayName || "名無し").slice(0, 60), photo: user.photoURL || null, text: t.slice(0, 500), ts: fb.fs.serverTimestamp() });
+    await fb.fs.addDoc(fb.fs.collection(fb.D, "boards", cur, "posts"), { uid: user.uid, name: prof.name, text: t.slice(0, 500), ts: fb.fs.serverTimestamp() });
     ta.value = ""; last = Date.now();
   } catch (x) { err = "書き込めませんでした（" + (x.code || x.message) + "）"; }
   busy = false; paint();
