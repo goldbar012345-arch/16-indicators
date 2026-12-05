@@ -12,10 +12,13 @@ MK = {"プライム": "P", "スタンダード": "S", "グロース": "G"}
 def main():
     ua = {"User-Agent": "Mozilla/5.0"}
     html = urllib.request.urlopen(urllib.request.Request(PAGE, headers=ua), timeout=60).read().decode("utf-8", "ignore")
-    m = re.search(r'href="([^"]+data_j\.xls)"', html)
-    if not m:
+    links = re.findall(r'href=["\']([^"\']+\.xlsx?)["\']', html, re.I)
+    print("links:", links[:10])
+    if not links:
+        print(html[:3000])
         raise SystemExit("xls link not found on JPX page")
-    url = urllib.parse.urljoin(PAGE, m.group(1)); print("source:", url)
+    link = next((x for x in links if "data_j" in x), links[0])
+    url = urllib.parse.urljoin(PAGE, link); print("source:", url)
     data = urllib.request.urlopen(urllib.request.Request(url, headers=ua), timeout=60).read()
     sh = xlrd.open_workbook(file_contents=data).sheet_by_index(0)
     head = [str(c).strip() for c in sh.row_values(0)]
