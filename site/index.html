@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>16 Indicators</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,700&display=swap&text=16%20Indicators" rel="stylesheet">
 <style>
 /* VOICE: 落ち着いた道具。判定と数字がすぐ読める、証券会社の相場表のような実務の画面
    IDEA: 証券アプリの気配板。銘柄ごとに16個のランプが並び、上昇・買いは赤、下落・売りは緑に灯る
@@ -167,8 +168,8 @@ details div{padding:4px 0;border-top:1px solid var(--line)}
 .seg,.ivg{border-radius:14px}
 .empty,.sum,.ind,.prog,.kv,.lv>div,details{border-radius:20px}
 
-/* 白文字に影のタイトル */
-.top h1{color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.55),0 4px 10px rgba(0,0,0,.75),0 0 18px rgba(255,255,255,.18)}
+/* タイトル：Fenice系セリフ体、メタリックな銀 */
+.top h1{font-family:"ITC Fenice","Fenice","Didot","Bodoni 72","Bodoni Moda",serif;font-weight:700;letter-spacing:.01em;background:linear-gradient(180deg,#ffffff 0%,#e9edf2 22%,#9aa3ad 48%,#f4f6f9 62%,#7c858f 82%,#d9dee4 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 1px rgba(0,0,0,.7)) drop-shadow(0 4px 8px rgba(0,0,0,.5))}
 /* 一覧の右側を詰める */
 .rows .card,.rows .lh{padding-right:6px}
 
@@ -947,7 +948,7 @@ const keyOf = el => (el.getAttribute("href") || "").slice(2);
 function lpReset() { clearTimeout(LP.t); LP.el = null; LP.on = false; }
 function lpStart() {
   if (!LP.el) return;
-  if (S.sort !== "add") { say("並び替えは「登録順」のときにできます", true); lpReset(); const m = $("#msg"); if (m) m.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  if (S.sort !== "add") { say("並び替えは「登録順」のときのみできます", true); lpReset(); const m = $("#msg"); if (m) m.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   document.querySelectorAll(".sw.open").forEach(e => e.classList.remove("open")); S.openK = null;
   LP.cards = [...document.querySelectorAll(".rows .sw")];
   LP.from = LP.to = LP.cards.indexOf(LP.el);
