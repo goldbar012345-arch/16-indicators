@@ -5,10 +5,17 @@ on:
     # 平日 9:00〜15:30 JST に30分ごと、引け後 15:45 と 18:00 JST（UTCで指定）
     - cron: "5,35 0-6 * * 1-5"
     - cron: "45 6 * * 1-5"
+    # 全銘柄の日足は 16:15 JST に1日1回
+    - cron: "15 7 * * 1-5"
     - cron: "0 9 * * 1-5"
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      all:
+        description: "全銘柄の日足も取り直す"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -27,6 +34,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 全銘柄データを前回分から復元
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/all
+          key: all-${{ github.run_id }}
+          restore-keys: all-
+      - name: 全銘柄の日足を取得
+        id: fetchall
+        if: github.event.schedule == '15 7 * * 1-5' || inputs.all || steps.restore.outputs.cache-matched-key == ''
+        run: python3 scripts/fetch_all.py
+      - name: 全銘柄データを保存
+        if: steps.fetchall.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: cache/all
+          key: all-${{ github.run_id }}
       - name: 株価を取得してサイトを作る
         run: python3 scripts/build.py
       - uses: actions/upload-pages-artifact@v3

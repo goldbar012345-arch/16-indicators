@@ -111,6 +111,11 @@ def main():
         idx["codes"][code] = {"name": x[1], "market": x[2], "sector": x[3] if len(x) > 3 else "", "asof": asof, "live": live}
         print(code, {k: len(v) for k, v in o.items() if k != "u"})
     idx["order"] = [c for c in codes if c in idx["codes"]]
+    alld = os.path.join(ROOT, "cache", "all")
+    if os.path.exists(os.path.join(alld, "_meta.json")):
+        shutil.copytree(alld, os.path.join(OUT, "data", "d"), ignore=shutil.ignore_patterns("_meta.json"))
+        idx["all"] = json.load(open(os.path.join(alld, "_meta.json")))
+        print("all stocks:", idx["all"]["n"])
     if not idx["codes"]:
         raise SystemExit("no data fetched")
     with open(os.path.join(OUT, "data", "index.json"), "w", encoding="utf-8") as f:
