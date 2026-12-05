@@ -5,7 +5,7 @@ on:
     # 平日 9:00〜15:30 JST に30分ごと、引け後 15:45 と 18:00 JST（UTCで指定）
     - cron: "5,35 0-6 * * 1-5"
     - cron: "45 6 * * 1-5"
-    # 全銘柄の日足は 16:15 JST に1日1回
+    # 全銘柄の日足・分足は 16:15 JST に1日1回
     - cron: "15 7 * * 1-5"
     - cron: "0 9 * * 1-5"
   push:
@@ -41,7 +41,7 @@ jobs:
           path: cache/all
           key: all-${{ github.run_id }}
           restore-keys: all-
-      - name: 全銘柄の日足を取得
+      - name: 全銘柄の日足・分足を取得
         id: fetchall
         if: github.event.schedule == '15 7 * * 1-5' || inputs.all || steps.restore.outputs.cache-matched-key == ''
         run: python3 scripts/fetch_all.py

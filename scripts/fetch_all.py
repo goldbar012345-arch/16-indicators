@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Fetch 2 years of daily bars for every stock in site/stocks.json into cache/all/.
+"""Fetch daily (2y) and intraday (1m 5d, 5m 1mo, 60m 6mo) bars for every stock in site/stocks.json into cache/all/.
 usage: python3 scripts/fetch_all.py [LIMIT]"""
 import json, os, sys, time, datetime, threading, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from build import fix
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -15,14 +17,17 @@ def r2(x):
     return round(x, 1) if abs(x - round(x)) > 1e-6 else int(round(x))
 
 
-def fetch(code):
+SETS = [("1d", "2y"), ("1m", "5d"), ("5m", "1mo"), ("60m", "6mo")]
+
+
+def fetch(code, iv="1d", rg="2y"):
     for attempt in range(5):
         with lock:
             wait = pause[0] - time.time()
         if wait > 0:
             time.sleep(wait)
         h = "query1" if attempt % 2 == 0 else "query2"
-        url = f"https://{h}.finance.yahoo.com/v8/finance/chart/{code}.T?range=2y&interval=1d"
+        url = f"https://{h}.finance.yahoo.com/v8/finance/chart/{code}.T?range={rg}&interval={iv}"
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=30) as r:
@@ -56,12 +61,15 @@ def main():
     miss = []; last = [0]; t0 = time.time()
 
     def job(code):
-        rows = fetch(code)
-        if not rows:
-            miss.append(code); return
+        o = {}
+        for iv, rg in SETS:
+            o[iv] = fetch(code, iv, rg) or []
+            if iv == "1d" and not o[iv]:
+                miss.append(code); return
+        fix(o)
         with open(os.path.join(DIR, f"{code}.json"), "w") as f:
-            json.dump({"1d": rows}, f, separators=(",", ":"))
-        last[0] = max(last[0], rows[-1][0])
+            json.dump(o, f, separators=(",", ":"))
+        last[0] = max(last[0], o["1d"][-1][0])
 
     with ThreadPoolExecutor(8) as ex:
         for i, _ in enumerate(ex.map(job, codes)):
