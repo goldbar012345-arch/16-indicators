@@ -178,7 +178,7 @@ details{margin-top:18px;font-size:13px;color:var(--mute)}
 details div{padding:4px 0;border-top:1px solid var(--line)}
 .del{margin-top:22px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .del button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 16px;cursor:pointer}
-.del button.danger{border-color:var(--up);color:var(--up)}
+.del button.danger{border-color:#e5484d;background:#e5484d;color:#fff;font-weight:700}
 
 /* iOS設定ふうの角丸 */
 .rows{border:0;border-radius:22px;overflow:hidden;background:var(--card)}
@@ -702,7 +702,7 @@ function detailView(key) {
   if (!it) return `<div class="msg" id="msg"></div><a class="back" href="#">← 一覧へ</a><div class="empty"><h2>この銘柄はリストにありません</h2></div>`;
   const code = it.code, r = code && S.res[code], meta = code && S.meta[code];
   const name = esc(it.name || (meta && meta.name) || it.q);
-  const delBox = `<div class="del">${S.confirmDel ? `<span>${name}をリストから外しますか？</span><button class="danger" id="delok">外す</button><button id="delno">やめる</button>` : `<button id="delb">リストから外す</button>`}</div>`;
+  const delBox = `<div class="del">${S.confirmDel ? `<span>${name}を削除しますか？</span><button class="danger" id="delok">削除</button><button id="delno">やめる</button>` : `<button id="delb" class="danger">削除</button>`}</div>`;
   if (!r || r.short !== undefined || r.err) return `<div class="msg" id="msg"></div><a class="back" href="#">← 一覧へ</a><div class="dh"><h2>${name}</h2></div>
     <div class="empty">${r && r.err ? esc(r.err) : `まだ判定に必要な株価がそろっていません。`}</div>
     <div class="ref">${updArea(code || "all", "この銘柄を更新", `16指標アプリの${code || it.q}を更新して`)}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}${delBox}`;
@@ -1362,6 +1362,7 @@ function applyIndex(ix) {
     ["候補から選んでください", "Choose from the suggestions"],
     ["まず銘柄を追加しよう", "Start by adding a stock"],
     ["をリストから外しますか？", " — remove from your list?"],
+    ["を削除しますか？", " — delete?"],
     ["リストから外す", "Remove from list"],
     ["一目均衡表　これからの雲", "Ichimoku: upcoming cloud"],
     ["判定ルールと設定", "Rules and settings"],
@@ -1524,7 +1525,7 @@ function applyIndex(ix) {
       if (pe.closest(".nm") || pe.matches(".dh h2,.sg,.del span")) {
         const k = v.trim(), e = JP2EN[k];
         if (e) n.nodeValue = v.replace(k, e);
-        else if (pe.matches(".del span")) { const m = v.match(/^(.+)をリストから外しますか？$/); if (m) n.nodeValue = `Remove ${JP2EN[m[1]] || m[1]} from your list?`; }
+        else if (pe.matches(".del span")) { const m = v.match(/^(.+)を削除しますか？$/); if (m) n.nodeValue = `Delete ${JP2EN[m[1]] || m[1]}?`; }
         continue;
       }
       const t = tr(v); if (t !== v) { orig.set(n, v); n.nodeValue = t; } }
