@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install xlrd==2.0.1
+      - run: pip install xlrd==2.0.1 openpyxl
       - run: python3 scripts/update_list.py
       - name: 変更を保存して、全銘柄の取得とロゴ集めをやり直す
         env:

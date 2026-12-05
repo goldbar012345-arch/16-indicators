@@ -2,7 +2,6 @@
 """Refresh site/stocks.json from JPX's monthly list of listed issues (all TSE Prime/Standard/Growth companies).
 Rows: [code, name, P|S|G, sector33]."""
 import io, json, os, re, urllib.parse, urllib.request
-import xlrd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = "https://www.jpx.co.jp/markets/statistics-equities/misc/01.html"
@@ -20,18 +19,25 @@ def main():
     link = next((x for x in links if "data_j" in x), links[0])
     url = urllib.parse.urljoin(PAGE, link); print("source:", url)
     data = urllib.request.urlopen(urllib.request.Request(url, headers=ua), timeout=60).read()
-    sh = xlrd.open_workbook(file_contents=data).sheet_by_index(0)
-    head = [str(c).strip() for c in sh.row_values(0)]
+    if data[:2] == b"PK":
+        import openpyxl
+        ws = openpyxl.load_workbook(io.BytesIO(data), read_only=True).worksheets[0]
+        table = [list(r) for r in ws.iter_rows(values_only=True)]
+    else:
+        import xlrd
+        sh = xlrd.open_workbook(file_contents=data).sheet_by_index(0)
+        table = [sh.row_values(r) for r in range(sh.nrows)]
+    table = [[("" if c is None else c) for c in r] for r in table]
+    head = [str(c).strip() for c in table[0]]
     ci = {k: head.index(k) for k in ("コード", "銘柄名", "市場・商品区分", "33業種区分")}
     rows = []
-    for r in range(1, sh.nrows):
-        v = sh.row_values(r)
+    for v in table[1:]:
         mkt = str(v[ci["市場・商品区分"]])
         m = next((MK[k] for k in MK if mkt.startswith(k)), None)
         if not m or "株式" not in mkt:
             continue
         code = v[ci["コード"]]
-        code = str(int(code)) if isinstance(code, float) else str(code).strip().upper()
+        code = str(int(code)) if isinstance(code, (int, float)) else str(code).strip().upper()
         sec = str(v[ci["33業種区分"]]).strip()
         rows.append([code, str(v[ci["銘柄名"]]).strip(), m, "" if sec in ("-", "") else sec])
     if len(rows) < 3000:
