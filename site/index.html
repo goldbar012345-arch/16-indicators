@@ -491,6 +491,7 @@ async function addPick(code) {
   if (await saveItems(items)) { S.qv = ""; S.sugOpen = false; if ($("#q")) $("#q").value = ""; updSug(); say(`「${x[1]}」を追加しました`); }
 }
 const secOf = c => (c && S.meta[c] && S.meta[c].sector) || (c && S.lmap && (S.lmap.get(c) || [])[3]) || "";
+const sizeOf = c => S.hasMcap ? capOf(c) : ((c && S.meta[c] && +S.meta[c].tv) || 0);
 const capOf = c => (c && S.meta[c] && +S.meta[c].mcap) || 0;
 function capTxt(c) {
   const v = capOf(c); if (!v) return "・時価総額 未取得";
@@ -504,7 +505,7 @@ function bodyRows(items) {
   if (S.sort !== "sector") return items.map(rowH).join("");
   const g = new Map();
   for (const it of items) { const s = secOf(it.code) || "業種不明"; if (!g.has(s)) g.set(s, []); g.get(s).push(it); }
-  const gs = [...g.entries()].map(([s, a]) => { a.sort((p, q) => capOf(q.code) - capOf(p.code)); return [s, a, a.reduce((m, i) => m + capOf(i.code), 0)]; });
+  const gs = [...g.entries()].map(([s, a]) => { a.sort((p, q) => sizeOf(q.code) - sizeOf(p.code)); return [s, a, a.reduce((m, i) => m + sizeOf(i.code), 0)]; });
   gs.sort((p, q) => (p[0] === "業種不明") - (q[0] === "業種不明") || q[2] - p[2] || p[0].localeCompare(q[0], "ja"));
   return gs.map(([s, a]) => `<div class="gh"><span>${esc(s)}</span><span>${a.length}銘柄</span></div>` + a.map(rowH).join("")).join("");
 }
@@ -961,8 +962,9 @@ render();
 setInterval(() => { fetch("data/index.json", { cache: "no-cache" }).then(r => r.json()).then(ix => { if (ix.u !== S.ixu) { S.cd = {}; applyIndex(ix); } }).catch(() => {}); }, 10 * 60e3);
 function applyIndex(ix) {
   S.ixu = ix.u; S.ix = ix; S.meta = {}; S.detail = new Set(Object.keys(ix.codes || {}));
-  if (ix.all && S.list) { const miss = new Set(ix.all.miss || []); for (const x of S.list) if (!miss.has(x[0])) S.meta[x[0]] = { name: x[1], market: x[2], sector: x[3], asof: ix.all.asof }; }
-  for (const [c, m] of Object.entries(ix.codes || {})) S.meta[c] = { ...m, updated: ix.u };
+  if (ix.all && S.list) { const miss = new Set(ix.all.miss || []); const mc = ix.all.mcap || {}, tv = ix.all.tv || {}; for (const x of S.list) if (!miss.has(x[0])) S.meta[x[0]] = { name: x[1], market: x[2], sector: x[3], asof: ix.all.asof, mcap: mc[x[0]] || 0, tv: tv[x[0]] || 0 }; }
+  S.hasMcap = !!(ix.all && ix.all.mcap && Object.keys(ix.all.mcap).length > 100);
+  for (const [c, m] of Object.entries(ix.codes || {})) S.meta[c] = { ...(S.meta[c] || {}), ...m, updated: ix.u };
   S.loaded = true;
   for (const i of S.items) if (i.code && S.meta[i.code]) watchCode(i.code);
   render();

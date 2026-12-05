@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch daily (2y) and intraday (1m 5d, 5m 1mo, 60m 6mo) bars for every stock in site/stocks.json into cache/all/.
 usage: python3 scripts/fetch_all.py [LIMIT]"""
-import json, os, sys, time, datetime, threading, urllib.request
+import json, os, sys, time, datetime, threading, urllib.request, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build import fix
 from concurrent.futures import ThreadPoolExecutor
@@ -53,12 +53,44 @@ def fetch(code, iv="1d", rg="2y"):
     return None
 
 
+def market_caps(codes):
+    """Market cap from Yahoo's quote API (needs a session cookie + crumb). Returns {} on failure."""
+    import http.cookiejar
+    try:
+        cj = http.cookiejar.CookieJar()
+        op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+        op.addheaders = [("User-Agent", "Mozilla/5.0")]
+        try:
+            op.open("https://fc.yahoo.com", timeout=20)
+        except Exception:
+            pass
+        crumb = op.open("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=20).read().decode().strip()
+        out = {}
+        for i in range(0, len(codes), 150):
+            syms = ",".join(c + ".T" for c in codes[i:i + 150])
+            url = f"https://query1.finance.yahoo.com/v7/finance/quote?fields=marketCap&symbols={syms}&crumb={urllib.parse.quote(crumb)}"
+            for attempt in range(3):
+                try:
+                    res = json.load(op.open(url, timeout=30))["quoteResponse"]["result"]
+                    for x in res:
+                        if x.get("marketCap"):
+                            out[x["symbol"][:-2]] = int(x["marketCap"])
+                    break
+                except Exception as e:
+                    print("  mcap retry", i, e); time.sleep(3 * (attempt + 1))
+            time.sleep(0.5)
+        return out
+    except Exception as e:
+        print("mcap failed:", e)
+        return {}
+
+
 def main():
     codes = [x[0] for x in json.load(open(os.path.join(ROOT, "site", "stocks.json"), encoding="utf-8"))]
     if len(sys.argv) > 1:
         codes = codes[: int(sys.argv[1])]
     os.makedirs(DIR, exist_ok=True)
-    miss = []; last = [0]; t0 = time.time()
+    miss = []; last = [0]; t0 = time.time(); tv = {}
 
     def job(code):
         o = {}
@@ -67,6 +99,8 @@ def main():
             if iv == "1d" and not o[iv]:
                 miss.append(code); return
         fix(o)
+        d20 = o["1d"][-20:]
+        tv[code] = int(sum(r[4] * r[5] for r in d20) / max(1, len(d20)))
         with open(os.path.join(DIR, f"{code}.json"), "w") as f:
             json.dump(o, f, separators=(",", ":"))
         last[0] = max(last[0], o["1d"][-1][0])
@@ -77,7 +111,9 @@ def main():
                 print(i, len(codes), f"{time.time() - t0:.0f}s", flush=True)
     d = datetime.datetime.fromtimestamp(last[0] + JST, datetime.timezone.utc)
     meta = {"u": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "asof": f"{d.month}/{d.day} 終値", "n": len(codes) - len(miss), "miss": sorted(miss)}
+            "asof": f"{d.month}/{d.day} 終値", "n": len(codes) - len(miss), "miss": sorted(miss),
+            "mcap": market_caps(codes), "tv": tv}
+    print("market caps:", len(meta["mcap"]))
     with open(os.path.join(DIR, "_meta.json"), "w") as f:
         json.dump(meta, f, separators=(",", ":"))
     print("done", meta["n"], "ok,", len(miss), "missing", f"{time.time() - t0:.0f}s")
