@@ -90,6 +90,13 @@ def main():
     if len(sys.argv) > 1:
         codes = codes[: int(sys.argv[1])]
     os.makedirs(DIR, exist_ok=True)
+    mcap = {}
+    for attempt in range(3):
+        mcap = market_caps(codes)
+        if mcap:
+            break
+        time.sleep(30 * (attempt + 1))
+    print("market caps:", len(mcap))
     miss = []; last = [0]; t0 = time.time(); tv = {}
 
     def job(code):
@@ -112,8 +119,7 @@ def main():
     d = datetime.datetime.fromtimestamp(last[0] + JST, datetime.timezone.utc)
     meta = {"u": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "asof": f"{d.month}/{d.day} 終値", "n": len(codes) - len(miss), "miss": sorted(miss),
-            "mcap": market_caps(codes), "tv": tv}
-    print("market caps:", len(meta["mcap"]))
+            "mcap": mcap, "tv": tv}
     with open(os.path.join(DIR, "_meta.json"), "w") as f:
         json.dump(meta, f, separators=(",", ":"))
     print("done", meta["n"], "ok,", len(miss), "missing", f"{time.time() - t0:.0f}s")

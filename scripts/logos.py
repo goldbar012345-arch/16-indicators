@@ -34,31 +34,59 @@ def main():
     ok = {}; errs = {}
     EXT = {"image/png": "png", "image/x-icon": "ico", "image/vnd.microsoft.icon": "ico", "image/jpeg": "jpg", "image/gif": "gif", "image/svg+xml": "svg", "image/webp": "webp"}
 
+    import re
+    from html.parser import HTMLParser
+
+    class Icons(HTMLParser):
+        def __init__(self):
+            super().__init__(); self.found = []
+        def handle_starttag(self, tag, a):
+            if tag != "link":
+                return
+            a = dict(a); rel = (a.get("rel") or "").lower(); href = a.get("href")
+            if href and "icon" in rel:
+                m = re.match(r"(\d+)x(\d+)", a.get("sizes") or "")
+                size = int(m.group(1)) if m else (180 if "apple" in rel else 32)
+                self.found.append((size, href))
+
+    def fetch_img(url):
+        st, ct, data = get(url, 20)
+        ext = EXT.get(ct.split(";")[0].strip())
+        if not ext and url.lower().endswith(".ico") and data[:4] == b"\x00\x00\x01\x00":
+            ext = "ico"
+        if st == 200 and ext and len(data) > 200:
+            return ext, data
+        return None
+
     def job(item):
         code, host = item
+        cands = []
+        for base in (f"https://www.{host}", f"https://{host}"):
+            try:
+                st, ct, html = get(base + "/", 20)
+                p = Icons(); p.feed(html[:300000].decode("utf-8", "ignore"))
+                cands += [urllib.parse.urljoin(base + "/", h) for _, h in sorted(p.found, reverse=True)]
+                cands += [base + "/apple-touch-icon.png", base + "/favicon.ico"]
+                break
+            except Exception as e:
+                errs[code] = "site " + str(e)[:40]
         h = urllib.parse.quote(host)
-        for url in (f"https://www.google.com/s2/favicons?domain={h}&sz=128", f"https://icons.duckduckgo.com/ip3/{h}.ico"):
-            for attempt in range(3):
-                try:
-                    st, ct, data = get(url)
-                    ext = EXT.get(ct.split(";")[0].strip())
-                    if st == 200 and ext and len(data) > 200:
-                        with open(os.path.join(OUT, f"{code}.{ext}"), "wb") as f:
-                            f.write(data)
-                        ok[code] = ext
-                        return
-                    errs[code] = f"{st} {ct} {len(data)}"
-                    break
-                except urllib.error.HTTPError as e:
-                    errs[code] = f"HTTP {e.code}"
-                    if e.code == 429:
-                        time.sleep(5 * (attempt + 1)); continue
-                    break
-                except Exception as e:
-                    errs[code] = str(e)[:60]
-                    time.sleep(1)
+        cands += [f"https://www.google.com/s2/favicons?domain=www.{h}&sz=128", f"https://www.google.com/s2/favicons?domain={h}&sz=128"]
+        for url in cands:
+            try:
+                r = fetch_img(url)
+                if r:
+                    ext, data = r
+                    if ext == "svg" and b"<script" in data.lower():
+                        continue
+                    with open(os.path.join(OUT, f"{code}.{ext}"), "wb") as f:
+                        f.write(data)
+                    ok[code] = ext
+                    return
+            except Exception as e:
+                errs[code] = str(e)[:60]
 
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(16) as ex:
         list(ex.map(job, sorted(site.items())))
     for fn in os.listdir(OUT):
         c, _, e = fn.rpartition(".")
