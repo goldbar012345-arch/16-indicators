@@ -50,7 +50,7 @@ button,input{font:inherit;color:inherit}
 <div class="wrap">
 <header class="top">
   <h1>16 Indicators</h1>
-  <div class="upd" id="upd">読み込み中…</div>
+  <div class="trc"><button type="button" id="lang" class="langb" data-notr>English</button><div class="upd" id="upd">読み込み中…</div></div>
 </header>
 <main id="view"></main>
 </div>
@@ -180,6 +180,12 @@ details div{padding:4px 0;border-top:1px solid var(--line)}
 /* 長押しで取り出したバーも角丸に */
 .rows .sw.drag{border-radius:18px;overflow:hidden}
 .rows .sw.drag .card{border-radius:18px;border-bottom:0}
+
+/* 言語切り替え */
+.trc{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.langb{min-height:34px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}
+html[lang=en] .ind div{grid-template-columns:7.2em 4.6em 1fr}
+html[lang=en] .sig{width:4.4em}
 </style>
 <script>
 /* tech16 計算エンジン（Python版 tech16.py の移植） */
@@ -893,11 +899,11 @@ function render() {
 const delMsg = (it, k) => { const nm = (it && (it.name || (it.code && S.meta[it.code] && S.meta[it.code].name) || it.q)) || k, c = (it && it.code) || ""; return `注 : ${nm}${c && c !== nm ? `(${c})` : ""}を削除しました。`; };
 function say(t, err) { t = String(t || "").trim(); if (t && !/[。！？!?]$/.test(t)) t += "。"; S.led = { t, at: Date.now(), dur: Math.max(6, (t.length * 17 + 360) / 90) }; paintLed(); }
 function paintLed() {
-  const m = $("#msg"); if (!m) return;
+  const m = $("#msg"); if (!m) return; m.setAttribute("data-notr", "");
   const L = S.led, el = L ? (Date.now() - L.at) / 1000 : 1e9;
   if (!L || el >= L.dur * 2) { m.innerHTML = ""; S.led = null; return; }
   m.className = "msg";
-  m.innerHTML = `<div class="led" role="status"><span style="animation-duration:${L.dur.toFixed(2)}s;animation-delay:${(-el).toFixed(2)}s">${esc(L.t).replace(/[\x21-\x7e]+/g, m => `<b class="hw">${m}</b>`)}</span></div>`;
+  m.innerHTML = `<div class="led" role="status"><span style="animation-duration:${L.dur.toFixed(2)}s;animation-delay:${(-el).toFixed(2)}s">${esc(window.T16TR ? window.T16TR(L.t) : L.t).replace(/[\x21-\x7e]+/g, m => `<b class="hw">${m}</b>`)}</span></div>`;
   m.querySelector("span").addEventListener("animationend", () => { S.led = null; m.innerHTML = ""; });
 }
 
@@ -1057,11 +1063,247 @@ function applyIndex(ix) {
   let saved = null; try { saved = JSON.parse(localStorage.getItem("t16watch") || "null"); } catch (e) {}
   try {
     const ix = await (await fetch("data/index.json", { cache: "no-cache" })).json();
-    S.items = Array.isArray(saved) ? saved : (ix.order || Object.keys(ix.codes || {})).map(code => ({ id: code, q: code, code, name: ix.codes[code].name, added: ix.u }));
+    S.items = Array.isArray(saved) ? saved : [{ id: "7203", q: "7203", code: "7203", name: "トヨタ自動車", added: ix.u }];
     applyIndex(ix); pollLive();
   } catch (e) { S.loaded = true; render(); say("データを読み込めませんでした。通信状況を確認してください", true); }
 })();
 }
+</script>
+<script>
+(() => {
+  const KEY = "t16lang";
+  let lang = "ja"; try { lang = localStorage.getItem(KEY) || "ja"; } catch (e) {}
+  const EXACT = { "買": "Buy", "売": "Sell", "中": "Neutral", "上": "above", "下": "below", "日足": "Daily", "週足": "Weekly", "月足": "Monthly", "削除": "Delete", "追加": "Add", "外す": "Remove", "やめる": "Cancel", "なし": "none", "東": "TSE" };
+  const RX = [
+    [/（12日中(\d+)日上昇）/g, " ($1 of 12 days up)"],
+    [/注 : (.+?)\(([0-9A-Z]{4})\)を追加しました。/g, "Note: Added $1 ($2)."],
+    [/注 : (.+?)\(([0-9A-Z]{4})\)を削除しました。/g, "Note: Removed $1 ($2)."],
+    [/注 : (.+?)\(([0-9A-Z]{4})\)はもう登録されています。/g, "Note: $1 ($2) is already on your list."],
+    [/注 : (.+?)を追加しました。/g, "Note: Added $1."],
+    [/注 : (.+?)を削除しました。/g, "Note: Removed $1."],
+    [/注 : (.+?)はもう登録されています。/g, "Note: $1 is already on your list."],
+    [/注 : 並び替えは登録順のときのみできます。/g, "Note: You can reorder only in Added order."],
+    [/「(.+?)」はまだ対応していない銘柄です（対応しているのは(\d+)銘柄）/g, "$1 is not supported yet ($2 stocks supported)"],
+    [/「(.+?)」は見つからないか、まだ対応していない銘柄です/g, "$1 was not found or is not supported yet"],
+    [/買い(\d+)・売り(\d+)・中立(\d+)/g, "Buy $1 · Sell $2 · Neutral $3"],
+    [/買(\d+)・売(\d+)・中(\d+)/g, "Buy $1 · Sell $2 · Neutral $3"],
+    [/16指標：買い(\d+)・売り(\d+)・中立(\d+)/g, "16 indicators: Buy $1, Sell $2, Neutral $3"],
+    [/好転(\d+)・逆転(\d+)/g, "$1 bullish · $2 bearish"],
+    [/(\d+)分足/g, "$1-min"],
+    [/(\d+)本線/g, "$1-bar MA"],
+    [/(\d+)日間/g, "$1 days"],
+    [/（12日中(\d+)日上昇）/g, " ($1 of 12 days up)"],
+    [/(\d+)\/(\d+) (\d+):(\d+)時点/g, "$1/$2 $3:$4"],
+    [/(\d+)日分（90日分そろうと判定します）/g, "$1 days of data (judged once 90 days are available)"],
+    [/(\d+)本しかありません（90本以上必要）/g, "only $1 bars (90+ needed)"],
+    [/東([PSG])\b/g, "TSE-$1"],
+    [/(\d+(?:\.\d+)?)兆円/g, "¥$1T"],
+    [/([\d,]+)億円/g, "¥$1×100M"],
+    [/(\d+)日RCI/g, "$1-day RCI"],
+    [/(\d+)日線/g, "$1-day MA"],
+    [/(\d+)日・/g, "$1d · "],
+    [/(\d+)日 /g, "$1d "],
+    [/(\d+)日/g, "$1d"],
+    [/(\d+)本/g, "$1 bars"],
+  ];
+  const PH = [
+    ["総合は「買いの数−売りの数」で、+4以上=買いシグナル優勢、+1〜+3=やや買い、0=中立、−1〜−3=やや売り、−4以下=売りシグナル優勢。上昇が続くと、RSIなどの指標は「売り（過熱）」になりやすい点に注意。", "Overall score = buys − sells: +4 or more = Strong buy, +1 to +3 = Mild buy, 0 = Neutral, −1 to −3 = Mild sell, −4 or less = Strong sell. In a long rally, indicators such as RSI tend to show Sell (overbought)."],
+    ["登録した銘柄ごとに、16のテクニカル指標を「買い・売り・中立」で判定して、ランプで並べるで。", "For each stock on your list, 16 technical indicators are judged Buy, Sell or Neutral and shown as lamps."],
+    ["「5日線>25日線」「25日線>75日線」「終値>25日線」を+1/−1で数え、+2以上=買い、−2以下=売り", "Counts 5MA>25MA, 25MA>75MA and close>25MA as +1/−1: +2 or more = Buy, −2 or less = Sell"],
+    ["−20以上（または直近2日で下抜け）=売り、−80以下（または上抜け）=買い", "−20 or above (or crossed down in the last 2 days) = Sell, −80 or below (or crossed up) = Buy"],
+    ["終値が直近の上フラクタルを上抜け=買い、下フラクタルを下抜け=売り", "Close breaks above the latest up fractal = Buy, below the latest down fractal = Sell"],
+    ["高値→安値の戻り率61.8%以上=買い、23.6%以下=売り", "Retracement from high to low of 61.8% or more = Buy, 23.6% or less = Sell"],
+    ["%B が1以上=売り（過熱）、0以下=買い（売られ過ぎ）", "%B of 1 or more = Sell (overbought), 0 or less = Buy (oversold)"],
+    ["ADXが20以上かつ上昇中で、+DI>−DI=買い、−DI>+DI=売り", "ADX 20+ and rising: +DI>−DI = Buy, −DI>+DI = Sell"],
+    ["%Dが80以上で%D<Slow%D=売り、20以下で%D>Slow%D=買い", "%D 80+ and %D<Slow%D = Sell, %D 20 or less and %D>Slow%D = Buy"],
+    ["上昇トレンド中=買い、下降トレンド中=売り", "Uptrend = Buy, downtrend = Sell"],
+    ["25日線から+5%以上=売り、−5%以下=買い", "+5% or more above the 25-day MA = Sell, −5% or less = Buy"],
+    ["9日RCIが+80以上=売り、−80以下=買い", "9-day RCI +80 or more = Sell, −80 or less = Buy"],
+    ["三役好転=買い、三役逆転=売り", "All three bullish = Buy, all three bearish = Sell"],
+    ["MACD>シグナル=買い、<シグナル=売り", "MACD > signal = Buy, < signal = Sell"],
+    ["+100以上=売り、−100以下=買い", "+100 or more = Sell, −100 or less = Buy"],
+    ["75%以上=売り、25%以下=買い", "75% or more = Sell, 25% or less = Buy"],
+    ["70以上=売り、30以下=買い", "70 or more = Sell, 30 or less = Buy"],
+    ["プラス=買い、マイナス=売り", "Positive = Buy, negative = Sell"],
+    ["上の欄に「8058」や「三菱商事」と入れて追加", "Type a code like 8058 or a company name in the box above and add it"],
+    ["カードをタップすると、チャートや判定の中身が見られる", "Tap a card to see its chart and the details of each judgment"],
+    ["株価は平日の取引時間中と引け後に自動で更新されます", "Prices update automatically during weekday trading hours and after the close"],
+    ["ランプの見本（左から 移動平均線 … モメンタム）", "Sample lamps (from left: Moving averages … Momentum)"],
+    ["まだ判定に必要な株価がそろっていません。", "Not enough price history to judge yet."],
+    ["データを読み込めませんでした。通信状況を確認してください", "Could not load data. Check your connection"],
+    ["データを読み込めませんでした", "Could not load data"],
+    ["チャートのデータを読み込み中…", "Loading chart data…"],
+    ["は自動更新の主要銘柄だけ見られます。", " is available only for the main auto-updated stocks."],
+    ["のデータはまだありません。", " data is not available yet."],
+    ["のデータが抜けています。", " data is missing."],
+    ["四本値に不整合がある日があります（", "Some days have inconsistent OHLC values ("],
+    ["この銘柄はリストにありません", "This stock is not on your list"],
+    ["まだ対応していない銘柄です", "Not supported yet"],
+    ["銘柄名か証券コードを入れてください", "Enter a company name or stock code"],
+    ["候補から選んでください", "Choose from the suggestions"],
+    ["まず銘柄を追加しよう", "Start by adding a stock"],
+    ["をリストから外しますか？", " — remove from your list?"],
+    ["リストから外す", "Remove from list"],
+    ["一目均衡表　これからの雲", "Ichimoku: upcoming cloud"],
+    ["判定ルールと設定", "Rules and settings"],
+    ["16指標の判定", "16-indicator judgments"],
+    ["トレンドと期間", "Trend and duration"],
+    ["近くの価格帯", "Nearby price levels"],
+    ["上値の目安", "Resistance"],
+    ["下値の目安", "Support"],
+    ["雲のねじれ", "Cloud twist"],
+    ["中期（25日線と75日線）", "Mid-term (25- vs 75-day MA)"],
+    ["短期（パラボリック）", "Short-term (Parabolic)"],
+    ["トレンドの強さ（ADX）", "Trend strength (ADX)"],
+    ["高値・安値の流れ", "Highs and lows"],
+    ["上昇（高値・安値とも切り上げ）", "Up (higher highs and higher lows)"],
+    ["下落（高値・安値とも切り下げ）", "Down (lower highs and lower lows)"],
+    ["一目の雲", "Ichimoku cloud"],
+    ["25日線が75日線より", "25-day MA is "],
+    ["強いトレンド", "Strong trend"],
+    ["トレンド発生", "Trend forming"],
+    ["方向感が弱い", "No clear direction"],
+    ["もみ合い", "Range-bound"],
+    ["） / 遅行スパンは26日前の足より", ") / Lagging span vs 26 days ago: "],
+    ["遅行スパンは26日前の足より", "Lagging span vs 26 days ago: "],
+    ["直近40日の高値圏（", "Near the 40-day high ("],
+    ["（トレンド弱い）", " (weak trend)"],
+    ["（売られ過ぎ圏）", " (oversold)"],
+    ["（過熱圏）", " (overbought)"],
+    ["（10日前比）", " (vs 10 days ago)"],
+    ["（0ライン", " (zero line: "],
+    ["上フラクタルなし", "No up fractal"],
+    ["下フラクタルなし", "No down fractal"],
+    ["上フラクタル", "Up fractal"],
+    ["下フラクタル", "Down fractal"],
+    ["+DI上抜け", "+DI cross"],
+    ["−DI上抜け", "−DI cross"],
+    ["トレンド（", "trend ("],
+    ["転換）/ 翌日SAR", " reversal) / Next SAR"],
+    ["転換）", " reversal)"],
+    ["翌日SAR", "Next SAR"],
+    ["買いシグナル優勢", "Strong buy"],
+    ["売りシグナル優勢", "Strong sell"],
+    ["やや買い", "Mild buy"],
+    ["やや売り", "Mild sell"],
+    ["ボリンジャーバンド", "Bollinger Bands"],
+    ["ボリンジャー+2σ", "Bollinger +2σ"],
+    ["ボリンジャー−2σ", "Bollinger −2σ"],
+    ["一目均衡表", "Ichimoku"],
+    ["移動平均線", "Moving averages"],
+    ["パラボリック", "Parabolic SAR"],
+    ["フラクタル", "Fractals"],
+    ["エンベロープ", "Envelope"],
+    ["フィボナッチ", "Fibonacci"],
+    ["フィボ", "Fib "],
+    ["ストキャスティクス", "Stochastics"],
+    ["サイコロジカルライン", "Psychological line"],
+    ["ウィリアムズ%R", "Williams %R"],
+    ["モメンタム", "Momentum"],
+    ["三役好転", "All three bullish"],
+    ["三役逆転", "All three bearish"],
+    ["転換線", "Conversion"],
+    ["基準線", "Base"],
+    ["雲の上限", "Cloud top"],
+    ["雲の下限", "Cloud bottom"],
+    ["雲の上", "above cloud"],
+    ["雲の下", "below cloud"],
+    ["雲の中", "in cloud"],
+    ["バンド幅", "Bandwidth"],
+    ["シグナル", "Signal"],
+    ["%戻し", "% retracement"],
+    ["戻し", "retracement"],
+    ["より上", "above"],
+    ["より下", "below"],
+    ["上昇", "Up"],
+    ["下降", "Down"],
+    ["高値", " high"],
+    ["安値", " low"],
+    ["銘柄名 or 銘柄コード", "Name or code"],
+    ["追加する銘柄", "Stock to add"],
+    ["銘柄名", "Name"],
+    ["現在値", "Price"],
+    ["前日比", "Change"],
+    ["登録順", "Added"],
+    ["スコア順", "Score"],
+    ["業種別", "Sector"],
+    ["業種不明", "Unknown sector"],
+    ["登録済み・", "On list · "],
+    ["一覧へ", "Back to list"],
+    ["途中経過・", "Intraday · "],
+    ["途中経過 ", "Intraday "],
+    ["途中経過", "Intraday"],
+    ["終値", "close"],
+    ["読み込み中…", "Loading…"],
+    ["計算できませんでした：", "Could not calculate: "],
+    ["・時価総額 未取得", " · Market cap n/a"],
+    ["・時価総額 ", " · Market cap "],
+    ["銘柄", " stocks"],
+    ["スコア", "Score"],
+    ["一目 ", "Ichimoku "],
+    ["一目", "Ichimoku"],
+    ["更新 ", "Updated "],
+    ["陽線", "Up candle"],
+    ["陰線", "Down candle"],
+    ["陽雲", "Bull cloud"],
+    ["陰雲", "Bear cloud"],
+    ["出来高", "Volume"],
+    ["棒：差", "Bars: histogram"],
+    ["買い", "Buy"],
+    ["売り", "Sell"],
+    ["中立", "Neutral"],
+    ["のチャート", " chart"],
+    ["日線から", "-day MA: "],
+    ["日足", "Daily"], ["週足", "Weekly"], ["月足", "Monthly"],
+    ["雲 ", "Cloud "],
+    [" の ", ", "],
+    ["ago: 上", "ago: above"], ["ago: 下", "ago: below"], ["ago: 中", "ago: level"],
+    ["MA is 上", "MA is above the 75-day MA"], ["MA is 下", "MA is below the 75-day MA"],
+    ["指標のランプ", "indicator lamps"],
+    ["直近40日", "Last 40 days"],
+    ["終 ", "Close "],
+    ["・", " · "],
+    ["　", "  "],
+    ["（", " ("],
+    ["）", ")"],
+    ["〜", "–"],
+  ];
+  // sectors (TSE 33)
+  const SEC = { "水産・農林業": "Fishery & Agriculture", "鉱業": "Mining", "建設業": "Construction", "食料品": "Foods", "繊維製品": "Textiles", "パルプ・紙": "Pulp & Paper", "化学": "Chemicals", "医薬品": "Pharmaceuticals", "石油・石炭製品": "Oil & Coal Products", "ゴム製品": "Rubber Products", "ガラス・土石製品": "Glass & Ceramics", "鉄鋼": "Iron & Steel", "非鉄金属": "Nonferrous Metals", "金属製品": "Metal Products", "機械": "Machinery", "電気機器": "Electric Appliances", "輸送用機器": "Transportation Equipment", "精密機器": "Precision Instruments", "その他製品": "Other Products", "電気・ガス業": "Electric Power & Gas", "陸運業": "Land Transportation", "海運業": "Marine Transportation", "空運業": "Air Transportation", "倉庫・運輸関連業": "Warehousing", "情報・通信業": "Information & Communication", "卸売業": "Wholesale Trade", "小売業": "Retail Trade", "銀行業": "Banks", "証券、商品先物取引業": "Securities", "保険業": "Insurance", "その他金融業": "Other Financing", "不動産業": "Real Estate", "サービス業": "Services" };
+  const pairs = [...Object.entries(SEC), ...PH].sort((a, b) => b[0].length - a[0].length);
+  const JP = /[　-ヿ一-鿿！-～]/;
+  function tr(s) {
+    if (!JP.test(s)) return s;
+    const t = s.trim(); if (EXACT[t]) return s.replace(t, EXACT[t]);
+    const ph = () => { for (const [a, b] of pairs) if (s.includes(a)) s = s.split(a).join(b); };
+    for (const [r, v] of RX.slice(0, 25)) s = s.replace(r, v);
+    ph();
+    for (const [r, v] of RX.slice(25)) s = s.replace(r, v);
+    ph();
+    return s;
+  }
+  window.T16TR = t => lang === "en" ? tr(String(t)) : t;
+  const orig = new WeakMap();
+  function walk(root) {
+    if (lang !== "en") return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest("[data-notr],script,style,.nm") || n.parentElement.matches(".dh h2,.sg") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const ns = []; while (w.nextNode()) ns.push(w.currentNode);
+    for (const n of ns) { const v = n.nodeValue; if (!JP.test(v)) continue; const t = tr(v); if (t !== v) { orig.set(n, v); n.nodeValue = t; } }
+    const q = document.getElementById("q"); if (q && JP.test(q.placeholder)) q.placeholder = tr(q.placeholder);
+  }
+  let busy = false;
+  const mo = new MutationObserver(ms => { if (busy || lang !== "en") return; busy = true; for (const m of ms) { if (m.type === "characterData") walk(m.target.parentNode || document.body); else m.addedNodes.forEach(n => walk(n.nodeType === 3 ? n.parentNode : n)); } busy = false; });
+  function setLang(l) {
+    lang = l; try { localStorage.setItem(KEY, l); } catch (e) {}
+    document.documentElement.lang = l;
+    const b = document.getElementById("lang"); if (b) { b.textContent = l === "en" ? "日本語" : "English"; b.setAttribute("aria-label", l === "en" ? "日本語に切り替え" : "Switch to English"); }
+    if (l === "en") walk(document.body); else location.reload();
+  }
+  document.addEventListener("click", e => { if (e.target.closest("#lang")) setLang(lang === "en" ? "ja" : "en"); });
+  mo.observe(document.body, { subtree: true, childList: true, characterData: true });
+  const b = document.getElementById("lang"); if (b) b.textContent = lang === "en" ? "日本語" : "English";
+  if (lang === "en") { document.documentElement.lang = "en"; walk(document.body); }
+})();
 </script>
 </body>
 </html>
