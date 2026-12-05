@@ -854,7 +854,7 @@ function render() {
 }
 
 const delMsg = (it, k) => { const nm = (it && (it.name || (it.code && S.meta[it.code] && S.meta[it.code].name) || it.q)) || k, c = (it && it.code) || ""; return `注 : ${nm}${c && c !== nm ? `(${c})` : ""}を削除しました。`; };
-function say(t, err) { S.led = { t, at: Date.now(), dur: Math.max(6, (t.length * 17 + 360) / 90) }; paintLed(); }
+function say(t, err) { t = String(t || "").trim(); if (t && !/[。！？!?]$/.test(t)) t += "。"; S.led = { t, at: Date.now(), dur: Math.max(6, (t.length * 17 + 360) / 90) }; paintLed(); }
 function paintLed() {
   const m = $("#msg"); if (!m) return;
   const L = S.led, el = L ? (Date.now() - L.at) / 1000 : 1e9;
