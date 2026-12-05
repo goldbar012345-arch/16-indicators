@@ -175,6 +175,10 @@ details div{padding:4px 0;border-top:1px solid var(--line)}
 /* 一覧のバーを画面の端近くまで広げる */
 .rows{margin-left:calc(6px - max(16px,4vw));margin-right:calc(6px - max(16px,4vw))}
 .rows .card,.rows .lh{padding-right:14px}
+
+/* 長押しで取り出したバーも角丸に */
+.rows .sw.drag{border-radius:18px;overflow:hidden}
+.rows .sw.drag .card{border-radius:18px;border-bottom:0}
 </style>
 <script>
 /* tech16 計算エンジン（Python版 tech16.py の移植） */
