@@ -27,10 +27,15 @@ button,input{font:inherit;color:inherit}
 .top h1 small{display:block;font-size:13px;font-weight:400;color:var(--mute);letter-spacing:0;margin-top:6px}
 .upd{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
 .add{display:flex;gap:8px;margin:16px 0 6px}
-.add input{flex:1;height:48px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 14px;font-size:16px}
+.add input{flex:1;height:48px;border:1px solid var(--line);background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%239a9fa6' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5L21 21'/%3E%3C/svg%3E") no-repeat 14px 50%/22px;border-radius:10px;padding:0 14px 0 46px;font-size:16px}
 .add button{height:48px;padding:0 20px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
 .msg{font-size:13px;color:var(--mute);min-height:20px;margin:0 2px 8px}
 .msg.err{color:var(--up)}
+.msg:empty{display:none}
+.led{position:relative;height:36px;overflow:hidden;border-radius:6px;border:1px solid #2b2b2b;background:#070707 radial-gradient(#1d1d1d 1px,transparent 1.3px) 0 0/4px 4px}
+.led span{position:absolute;left:0;top:0;line-height:36px;white-space:nowrap;padding-left:100%;color:#ff3b2f;font-weight:700;font-size:16px;letter-spacing:.1em;text-shadow:0 0 6px rgba(255,59,47,.75);animation:led linear 2 both}
+@keyframes led{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.led span{padding-left:12px;position:static;display:block}}
 .addw{position:relative}
 .sug{position:absolute;left:0;right:0;top:calc(100% - 4px);z-index:5;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 12px 28px rgba(0,0,0,.55)}
 .sug:empty{display:none}
@@ -42,7 +47,7 @@ button,input{font:inherit;color:inherit}
 </style>
 <div class="wrap">
 <header class="top">
-  <h1>16 Indicators<small>テクニカル判定ボード</small></h1>
+  <h1>16 Indicators</h1>
   <div class="upd" id="upd">読み込み中…</div>
 </header>
 <main id="view"></main>
@@ -468,12 +473,25 @@ function mkt(code) {
   const v = /^[PSG]$/.test(m || "") ? m : ((S.lmap && S.lmap.get(code)) || [])[2];
   return v ? " 東" + v : "";
 }
+const LETTER = { a: "えー", b: "びー", c: "しー", d: "でぃー", e: "いー", f: "えふ", g: "じー", h: "えいち", i: "あい", j: "じぇー", k: "けー", l: "える", m: "えむ", n: "えぬ", o: "おー", p: "ぴー", q: "きゅー", r: "あーる", s: "えす", t: "てぃー", u: "ゆー", v: "ぶい", w: "だぶりゅー", x: "えっくす", y: "わい", z: "ぜっと", "&": "あんど" };
+const SMALL = { "ぁ": "あ", "ぃ": "い", "ぅ": "う", "ぇ": "え", "ぉ": "お", "ゃ": "や", "ゅ": "ゆ", "ょ": "よ", "っ": "つ", "ゎ": "わ", "ゔ": "ぶ" };
+const kn = s => nz(s).replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[ぁぃぅぇぉゃゅょっゎゔ]/g, c => SMALL[c]).replace(/[ー・\-‐.,'’]/g, "");
+function kanaKeys(x) {
+  if (x.k) return x.k;
+  const nm = nz(x[1]), k = [kn(nm)];
+  if (/[a-z&]/.test(nm)) k.push(kn(nm.replace(/[a-z&]/g, ch => LETTER[ch])));
+  const y = S.yomi && S.yomi[x[0]]; if (y) k.push(kn(y));
+  return (x.k = k);
+}
 function sugs(q) {
   q = nz(q); if (!q || !S.list) return [];
+  const qk = kn(q), kana = /^[ぁ-んー]+$/.test(qk);
   const a = [], b = [], c = [];
   for (const x of S.list) {
     const n = x.n || (x.n = nz(x[1]));
-    if (x[0].toLowerCase().startsWith(q)) a.push(x); else if (n.startsWith(q)) b.push(x); else if (n.includes(q)) c.push(x);
+    if (x[0].toLowerCase().startsWith(q)) a.push(x);
+    else if (n.startsWith(q) || (kana && kanaKeys(x).some(k => k.startsWith(qk)))) b.push(x);
+    else if (n.includes(q) || (kana && qk.length > 1 && kanaKeys(x).some(k => k.includes(qk)))) c.push(x);
   }
   return [...a, ...b, ...c].slice(0, 8);
 }
@@ -552,7 +570,7 @@ function cardHTML(it) {
 function listView() {
   const items = [...S.items];
   if (S.sort === "score") items.sort((a, b) => ((S.res[b.code] || {}).ov?.sc ?? -99) - ((S.res[a.code] || {}).ov?.sc ?? -99));
-  const form = `<form class="add" id="addf"><input id="q" placeholder="銘柄名か証券コード（例 8058）" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button>追加</button></form>`;
+  const form = `<form class="add" id="addf"><input id="q" placeholder="銘柄名 or 銘柄コード" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button>追加</button></form>`;
   const formW = `<div class="addw">${form}<div class="sug" id="sug">${sugHTML()}</div></div>`;
   if (!S.loaded) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>読み込み中…</h2></div>`;
   if (!items.length) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>まず銘柄を追加しよう</h2>
@@ -829,13 +847,20 @@ function render() {
   const ups = Object.values(S.meta).filter(Boolean).map(m => m.updated).filter(Boolean).sort();
   $("#upd").textContent = ups.length ? "更新 " + new Date(ups[ups.length - 1]).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : (S.loaded ? "" : "読み込み中…");
   const focusQ = document.activeElement && document.activeElement.id === "q", qv = $("#q") ? $("#q").value : "";
-  const msg = $("#msg") ? $("#msg").outerHTML : "";
   if (h.startsWith("s") && h.length > 1) { v.innerHTML = detailView(h.slice(1)); drawCharts(h.slice(1)); }
   else { v.innerHTML = listView(); if ($("#q")) { $("#q").value = qv; if (focusQ) $("#q").focus(); } }
-  if (msg && $("#msg")) $("#msg").outerHTML = msg;
+  paintLed();
 }
 
-function say(t, err) { const m = $("#msg"); if (m) { m.textContent = t; m.className = "msg" + (err ? " err" : ""); } }
+function say(t, err) { S.led = { t, at: Date.now(), dur: Math.max(6, (t.length * 17 + 360) / 90) }; paintLed(); }
+function paintLed() {
+  const m = $("#msg"); if (!m) return;
+  const L = S.led, el = L ? (Date.now() - L.at) / 1000 : 1e9;
+  if (!L || el >= L.dur * 2) { m.innerHTML = ""; S.led = null; return; }
+  m.className = "msg";
+  m.innerHTML = `<div class="led" role="status"><span style="animation-duration:${L.dur.toFixed(2)}s;animation-delay:${(-el).toFixed(2)}s">${esc(L.t)}</span></div>`;
+  m.querySelector("span").addEventListener("animationend", () => { S.led = null; m.innerHTML = ""; });
+}
 
 async function saveItems(items) {
   try { localStorage.setItem("t16watch", JSON.stringify(items)); } catch (e) {}
@@ -955,6 +980,7 @@ document.addEventListener("click", ev => {
 addEventListener("hashchange", () => { S.confirmDel = false; S.ivOpen = false; S.zoom = { n: defN(S.iv), end: 0 }; render(); scrollTo(0, 0); });
 try { S.sort = localStorage.getItem("t16sort") || "add"; } catch (e) {}
 fetch("logo/index.json").then(r => r.json()).then(a => { S.logos = Array.isArray(a) ? Object.fromEntries(a.map(c => [c, "png"])) : a; render(); }).catch(() => {});
+fetch("yomi.json").then(r => r.json()).then(y => { S.yomi = y; if (S.list) S.list.forEach(x => { x.k = null; }); }).catch(() => {});
 fetch("stocks.json").then(r => r.json()).then(a => { if (!Array.isArray(a)) return; S.list = a; S.lmap = new Map(a.map(x => [x[0], x])); if (S.ix) applyIndex(S.ix); else render(); }).catch(() => {});
 document.addEventListener("input", ev => { if (ev.target.id !== "q") return; S.qv = ev.target.value; S.sugOpen = true; updSug(); });
 document.addEventListener("focusin", ev => { if (ev.target.id === "q" && S.qv) { S.sugOpen = true; updSug(); } });
