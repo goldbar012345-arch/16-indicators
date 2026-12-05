@@ -480,7 +480,19 @@ function analyze(code) {
   const f = S.cd[code], meta = S.meta[code];
   if (!f) { S.res[code] = f === false ? { err: "データを読み込めませんでした" } : undefined; return; }
   let bars = (f["1d"] || []).map(r => { const d = new Date((r[0] + 9 * 3600) * 1000).toISOString().slice(0, 10); return { d, o: r[1], h: r[2], l: r[3], c: r[4], v: r[5] || 0 }; });
-  const live = !!(meta && meta.live);
+  let live = !!(meta && meta.live);
+  const lq = S.live && S.live.q && S.live.q[code];
+  if (lq && meta) {
+    const t = new Date((lq[0] + 9 * 3600) * 1000), d = t.toISOString().slice(0, 10);
+    const b = { d, o: lq[1], h: lq[2], l: lq[3], c: lq[4], v: lq[5] || 0 }, last = bars[bars.length - 1];
+    if (!last || d > last.d) bars.push(b); else if (d === last.d) bars[bars.length - 1] = b;
+    if (!last || d >= last.d) {
+      const hm = t.getUTCHours() * 100 + t.getUTCMinutes();
+      live = hm < 1530;
+      meta.asof = `${t.getUTCMonth() + 1}/${t.getUTCDate()} ` + (live ? `${t.getUTCHours()}:${String(t.getUTCMinutes()).padStart(2, "0")}時点` : "終値");
+      meta.live = live; meta.updated = S.live.t;
+    }
+  }
   bars = bars.slice(-160);
   const nod = new Set((meta && Array.isArray(meta.nodata)) ? meta.nodata : []);
   const holes = [];
@@ -677,7 +689,7 @@ function dailyRows(code) {
   const f = S.cd[code]; let rows = f ? toB(f["1d"]) : [];
   const r = S.res[code]; const db = (r && r.bars) || [];
   const last = rows.length ? dayK(rows[rows.length - 1].t) : -1;
-  for (const b of db) { const t = Date.parse(b.d + "T09:00:00+09:00") / 1000; if (dayK(t) > last) rows.push({ t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }); }
+  for (const b of db) { const t = Date.parse(b.d + "T09:00:00+09:00") / 1000; const nb = { t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }; if (dayK(t) > last) rows.push(nb); else if (dayK(t) === last && rows.length) rows[rows.length - 1] = nb; }
   return rows;
 }
 function seriesFor(code) {
@@ -935,7 +947,7 @@ const keyOf = el => (el.getAttribute("href") || "").slice(2);
 function lpReset() { clearTimeout(LP.t); LP.el = null; LP.on = false; }
 function lpStart() {
   if (!LP.el) return;
-  if (S.sort !== "add") { say("並び替えは「登録順」のときにできます", true); lpReset(); return; }
+  if (S.sort !== "add") { say("並び替えは「登録順」のときにできます", true); lpReset(); const m = $("#msg"); if (m) m.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   document.querySelectorAll(".sw.open").forEach(e => e.classList.remove("open")); S.openK = null;
   LP.cards = [...document.querySelectorAll(".rows .sw")];
   LP.from = LP.to = LP.cards.indexOf(LP.el);
@@ -1013,6 +1025,24 @@ document.addEventListener("input", ev => { if (ev.target.id !== "q") return; S.q
 document.addEventListener("focusin", ev => { if (ev.target.id === "q" && S.qv) { S.sugOpen = true; updSug(); } });
 render();
 setInterval(() => { fetch("data/index.json", { cache: "no-cache" }).then(r => r.json()).then(ix => { if (ix.u !== S.ixu) { S.cd = {}; applyIndex(ix); } }).catch(() => {}); }, 10 * 60e3);
+const GH = "goldbar012345-arch/16-indicators";
+async function pollLive() {
+  if (document.hidden) return;
+  try {
+    let sha = null;
+    try { const r = await fetch(`https://api.github.com/repos/${GH}/branches/live`, { cache: "no-cache" }); if (r.ok) sha = (await r.json()).commit.sha; } catch (e) {}
+    if (sha && sha === S.liveSha) return;
+    const r = await fetch(sha ? `https://raw.githubusercontent.com/${GH}/${sha}/live.json` : `https://raw.githubusercontent.com/${GH}/live/live.json`);
+    if (!r.ok) return;
+    const j = await r.json(); if (!j || !j.q) return;
+    if (S.live && S.live.t >= j.t) return;
+    S.live = j; S.liveSha = sha;
+    for (const c of Object.keys(S.cd)) if (S.cd[c]) analyze(c);
+    render();
+  } catch (e) {}
+}
+setInterval(pollLive, 60e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollLive(); });
 function applyIndex(ix) {
   S.ixu = ix.u; S.ix = ix; S.meta = {}; S.detail = new Set(Object.keys(ix.codes || {}));
   if (ix.all && S.list) { const miss = new Set(ix.all.miss || []); const mc = ix.all.mcap || {}, tv = ix.all.tv || {}; for (const x of S.list) if (!miss.has(x[0])) S.meta[x[0]] = { name: x[1], market: x[2], sector: x[3], asof: ix.all.asof, mcap: mc[x[0]] || 0, tv: tv[x[0]] || 0 }; }
@@ -1027,7 +1057,7 @@ function applyIndex(ix) {
   try {
     const ix = await (await fetch("data/index.json", { cache: "no-cache" })).json();
     S.items = Array.isArray(saved) ? saved : (ix.order || Object.keys(ix.codes || {})).map(code => ({ id: code, q: code, code, name: ix.codes[code].name, added: ix.u }));
-    applyIndex(ix);
+    applyIndex(ix); pollLive();
   } catch (e) { S.loaded = true; render(); say("データを読み込めませんでした。通信状況を確認してください", true); }
 })();
 }
