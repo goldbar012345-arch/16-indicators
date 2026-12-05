@@ -65,6 +65,13 @@ html[lang=en] .rt{margin-left:.35em}
 .bh{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13px;flex-wrap:wrap}.bh .bblock{border:1px solid var(--line);background:none;color:var(--mute,#9a9fa6);border-radius:999px;cursor:pointer}
 .bt{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6}
 .berr{color:#e5484d}
+.ptabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:14px 0 10px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;position:sticky;top:0;z-index:5}
+.ptabs button{min-height:36px;border:0;border-radius:999px;background:none;color:var(--mute,#9a9fa6);font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.ptabs button.on{background:#3ecfb2;color:#0b1715}
+.panes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:flex-start;transition:height .2s;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.panes::-webkit-scrollbar{display:none}
+.pane{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.pane>h3:first-child{margin-top:4px}
 </style>
 </head>
 <body>
@@ -760,6 +767,28 @@ Object.assign(window.T16DYN = window.T16DYN || {}, { "ファンダメンタル":
   "読み込み中…": "Loading…", "決算データはまだありません。": "No financial data yet.",
   "出典：Yahoo!ファイナンスの決算データ（毎週更新）。PER・PBR・配当利回りは現在値から計算しています。": "Source: Yahoo! Finance financial data (updated weekly). P/E, P/B and yield are computed from the current price." });
 
+const PANES = ["チャート", "テクニカル", "ファンダ", "掲示板"];
+Object.assign(window.T16DYN = window.T16DYN || {}, { "チャート": "Chart", "テクニカル": "Technical", "ファンダ": "Fundamentals" });
+function paneFit() {
+  const w = $("#panes"); if (!w) return;
+  const p = w.children[S.pane || 0]; if (p) w.style.height = p.offsetHeight + "px";
+}
+function paneSync(i, smooth) {
+  const w = $("#panes"); if (!w) return;
+  S.pane = i;
+  document.querySelectorAll(".ptabs button").forEach(b => b.classList.toggle("on", +b.dataset.pane === i));
+  if (smooth !== null) w.scrollTo({ left: i * w.clientWidth, behavior: smooth ? "smooth" : "auto" });
+  paneFit();
+}
+function paneBind() {
+  const w = $("#panes"); if (!w) return;
+  paneSync(S.pane || 0, false);
+  let t = 0;
+  w.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => { const i = Math.round(w.scrollLeft / w.clientWidth); if (i !== S.pane) paneSync(i, null); }, 80); }, { passive: true });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(paneFit); [...w.children].forEach(c => ro.observe(c)); }
+}
+document.addEventListener("click", e => { const b = e.target.closest(".ptabs button"); if (b) paneSync(+b.dataset.pane, true); });
+
 function detailView(key) {
   const it = S.items.find(i => i.code === key || i.id === key);
   if (!it) return `<div class="msg" id="msg"></div><a class="back" href="#">← 一覧へ</a><div class="empty"><h2>この銘柄はリストにありません</h2></div>`;
@@ -779,11 +808,14 @@ function detailView(key) {
   ${holeWarn(code)}${r.bad.length ? `<div class="warn">四本値に不整合がある日があります（${r.bad.map(fd).join("、")}）。</div>` : ""}
   <div class="sum"><span class="lbl">${esc(r.ov.label)}</span><span class="pill ${pcls}">スコア ${r.ov.sc > 0 ? "+" : ""}${r.ov.sc}</span><span class="note">買い${r.ov.b}・売り${r.ov.s}・中立${r.ov.n}</span></div>
   <div class="lamps" role="img" aria-label="16指標のランプ">${r.rows.map(z => `<i class="${cls(z[1])}"></i>`).join("")}</div>
+  <div class="ptabs" role="tablist">${PANES.map((t, i) => `<button type="button" role="tab" data-pane="${i}" class="${i === (S.pane || 0) ? "on" : ""}">${t}</button>`).join("")}</div>
+  <div class="panes" id="panes"><section class="pane">
   ${ivHTML()}
   <div class="fig" id="fig1"><svg id="ch1" role="img" aria-label="${name}のチャート"></svg></div><div class="note" id="chmsg"></div>
   <div class="lg"><span><b style="background:#ff8a1c;height:8px"></b>陽線</span><span><b style="background:#f4f4f4;height:8px"></b>陰線</span><span><b style="background:#ff3df0"></b>5本線</span><span><b style="background:#35e04a"></b>25本線</span><span><b style="background:#7fb0ff"></b>75本線</span><span><b style="background:rgba(255,59,47,.35);height:8px"></b>陽雲</span><span><b style="background:rgba(58,209,74,.3);height:8px"></b>陰雲</span><span><b style="background:#d9a21b;height:8px"></b>出来高</span></div>
   <div class="fig fig2" id="fig2"><svg id="ch2" role="img" aria-label="MACD"></svg></div>
   <div class="lg"><span><b style="background:var(--ink)"></b>MACD</span><span><b style="background:#ff3df0"></b>シグナル</span><span>棒：差</span></div>
+  </section><section class="pane">
   <h3>16指標の判定</h3>
   <div class="ind">${r.rows.map(z => `<div><span>${esc(z[0])}</span><span class="sig ${cls(z[1])}">${z[1]}</span><span class="t">${esc(z[2])}</span></div>`).join("")}</div>
   <h3>トレンドと期間</h3>
@@ -794,8 +826,8 @@ function detailView(key) {
   <h3>一目均衡表　これからの雲</h3>
   <div class="kv"><div><span>${fd(f0[0])}</span><span>${cloud(f0)}</span></div><div><span>${fd(f1[0])}</span><span>${cloud(f1)}</span></div>
   <div><span>雲のねじれ</span><span>${x.twist.map(fd).join("、") || "なし"}</span></div></div>
-  ${fundHTML(code, c)}
-  <div id="boardslot" data-code="${esc(code)}"></div>
+  </section><section class="pane">${fundHTML(code, c)}</section>
+  <section class="pane"><div id="boardslot" data-code="${esc(code)}"></div></section></div>
   ${delBox}${foot()}`;
 }
 
@@ -1176,7 +1208,7 @@ function render() {
   if (bd && bd.contains(document.activeElement) && v.contains(bd) && S.lastH === h) { paintLed(); return; }
   if (bd && v.contains(bd)) v.after(bd);
   S.lastH = h;
-  if (h.startsWith("s") && h.length > 1) { v.innerHTML = detailView(h.slice(1)); drawCharts(h.slice(1)); }
+  if (h.startsWith("s") && h.length > 1) { if (S.paneCode !== h) { S.pane = 0; S.paneCode = h; } v.innerHTML = detailView(h.slice(1)); paneBind(); drawCharts(h.slice(1)); }
   else { v.innerHTML = listView(); if ($("#q")) { $("#q").value = qv; if ($("#qx")) $("#qx").hidden = !qv; if (focusQ) $("#q").focus(); } }
   if (bd) { const sl = $("#boardslot"); if (sl) { sl.appendChild(bd); bd.hidden = false; window.T16Board && window.T16Board(sl.dataset.code); } else bd.hidden = true; }
   paintLed();
