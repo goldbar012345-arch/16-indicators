@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Refresh site/stocks.json from JPX's monthly list of listed issues (all TSE Prime/Standard/Growth companies).
 Rows: [code, name, P|S|G, sector33]."""
-import io, json, os, urllib.request
+import io, json, os, re, urllib.parse, urllib.request
 import xlrd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URL = "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xls"
+PAGE = "https://www.jpx.co.jp/markets/statistics-equities/misc/01.html"
 MK = {"プライム": "P", "スタンダード": "S", "グロース": "G"}
 
 
 def main():
-    req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0"})
-    data = urllib.request.urlopen(req, timeout=60).read()
+    ua = {"User-Agent": "Mozilla/5.0"}
+    html = urllib.request.urlopen(urllib.request.Request(PAGE, headers=ua), timeout=60).read().decode("utf-8", "ignore")
+    m = re.search(r'href="([^"]+data_j\.xls)"', html)
+    if not m:
+        raise SystemExit("xls link not found on JPX page")
+    url = urllib.parse.urljoin(PAGE, m.group(1)); print("source:", url)
+    data = urllib.request.urlopen(urllib.request.Request(url, headers=ua), timeout=60).read()
     sh = xlrd.open_workbook(file_contents=data).sheet_by_index(0)
     head = [str(c).strip() for c in sh.row_values(0)]
     ci = {k: head.index(k) for k in ("コード", "銘柄名", "市場・商品区分", "33業種区分")}
