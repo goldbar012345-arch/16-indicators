@@ -605,7 +605,7 @@ function sugs(q) {
     else if (n.startsWith(q) || (kana && kanaKeys(x).some(k => k.startsWith(qk))) || (window.T16EN && window.T16EN[x[0]] && nz(window.T16EN[x[0]]).startsWith(q))) b.push(x);
     else if (n.includes(q) || (kana && qk.length > 1 && kanaKeys(x).some(k => k.includes(qk))) || (q.length > 1 && window.T16EN && window.T16EN[x[0]] && nz(window.T16EN[x[0]]).includes(q))) c.push(x);
   }
-  return [...a, ...b, ...c].slice(0, 8);
+  return [...a, ...b, ...c].map((x, i) => [x, sizeOf(x[0]), i]).sort((p, q) => q[1] - p[1] || p[2] - q[2]).slice(0, 8).map(v => v[0]);
 }
 function sugHTML() {
   if (!S.sugOpen) return "";
