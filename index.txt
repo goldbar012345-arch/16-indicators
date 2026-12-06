@@ -1,0 +1,1 @@
+1 200 https://www.nse.or.jp/api/stock/search.json?stockCode=&stockName_j=&listedSingle=1&industryCode=&listedClose=&tradingUnit=&dispType=&dispOrder=&dispCount=100&dispPage=1 https://www.nse.or.jp/api/stock/search.json?stockCode=&stockName_j=&listedSingle=1&industryCode=&listedClose=&tradingUnit=&dispType=&dispOrder=&dispCount=100&dispPage=1
