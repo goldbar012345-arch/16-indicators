@@ -75,6 +75,8 @@ jobs:
             echo "$f $code"; [ "$code" = 200 ] || rm -f "_site/__/auth/$f"
           done
           test -s _site/__/auth/handler && test -s _site/__/auth/handler.js
+          # GitHub Pages は拡張子なしのファイルをダウンロード扱いにするので .html にする（/__/auth/handler で handler.html が返る）
+          for f in handler iframe links; do [ -f "_site/__/auth/$f" ] && mv "_site/__/auth/$f" "_site/__/auth/$f.html"; done
           code=$(curl -sSL -o _site/__/firebase/init.json -w "%{http_code}" "https://indicators-85aa5.firebaseapp.com/__/firebase/init.json" || true)
           echo "init.json $code"
           if [ "$code" != 200 ]; then
