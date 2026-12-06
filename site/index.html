@@ -1705,7 +1705,7 @@ async function init() {
   let pu = null;
   auth.onAuthStateChanged(fb.A, u => {
     user = u; prof = u ? null : undefined; admin = false; if (pu) { pu(); pu = null; }
-    if (u) fs.getDoc(fs.doc(fb.D, "admins", u.uid)).then(d => { admin = d.exists(); paint(); }).catch(() => {});
+    if (u) fs.getDoc(fs.doc(fb.D, "admins", u.uid)).then(d => { admin = d.exists(); paint(); }).catch(x => { console.warn("admin check", x); });
     if (u) pu = fs.onSnapshot(fs.doc(fb.D, "users", u.uid), d => { prof = d.exists() ? d.data() : {}; paint(); }, () => { prof = {}; paint(); });
     paint();
   });
