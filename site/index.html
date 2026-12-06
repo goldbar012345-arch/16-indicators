@@ -909,8 +909,8 @@ function newsHTML(code) {
   return `${n === null ? "" : `<h3 style="margin-top:18px">開示書類</h3>${list}<p class="note">出典：EDINET（金融庁）。大量保有報告書・臨時報告書・有価証券報告書など。毎日更新。</p>`}
   <h3 style="margin-top:18px">ニュース</h3><div class="nlinks">${L.map(([k, u]) => `<a href="${u}" target="_blank" rel="noopener">${k}<span>↗</span></a>`).join("")}</div>`;
 }
-const PANES = ["チャート", "テクニカル", "ファンダ", "掲示板"];
-Object.assign(window.T16DYN = window.T16DYN || {}, { "チャート": "Chart", "テクニカル": "Technical", "ファンダ": "Fundamentals" });
+const PANES = ["チャート", "テクニカル分析", "ファンダメンタル分析", "掲示板"];
+Object.assign(window.T16DYN = window.T16DYN || {}, { "チャート": "Chart", "テクニカル分析": "Technical analysis", "ファンダメンタル分析": "Fundamental analysis" });
 function paneFit() {
   const w = $("#panes"); if (!w) return;
   const p = w.children[S.pane || 0]; if (p) w.style.height = p.offsetHeight + "px";
