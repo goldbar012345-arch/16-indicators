@@ -35,6 +35,7 @@ button,input{font:inherit;color:inherit}
 .dlgs{position:relative;width:min(640px,100%);flex:none;background:var(--bg,#111);border:1px solid var(--line);border-radius:16px;padding:16px 16px 20px;box-shadow:0 10px 40px rgba(0,0,0,.5);font-size:14px;line-height:1.6}
 .dlgs .rl>div{padding:4px 0}
 .dlgh{margin:0 40px 10px 0}
+.sec{margin-top:8px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}.sec>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:14px;cursor:pointer;font-size:15px}.sec>summary::-webkit-details-marker{display:none}.sec>summary::after{content:"";margin-left:8px;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s}.sec[open]>summary::after{transform:rotate(-135deg)}.secs{margin-left:auto;color:var(--mute);font-size:13px}.secb{padding:0 14px 14px}.secb .thbox{background:rgba(255,255,255,.04)}
 .dlgx{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;line-height:1;cursor:pointer}
 html.noscr,body.noscr{overflow:hidden}
 html[lang=en] .rt{margin-left:.35em}
@@ -334,9 +335,9 @@ body{background:transparent}
 .scr-h{margin:14px 0 8px;font-size:20px}
 .scr-f{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .scr-f label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
-.scr-f select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;padding:0 8px}
+.scr-bar select,.scr-f select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;padding:0 8px}
 .scr-sh{margin:14px 0 6px;font-size:13px;color:var(--mute)}
-.scr-chips{display:flex;flex-wrap:wrap;gap:6px}
+.scr-chips{display:flex;flex-wrap:wrap;gap:6px}.scr-sh .note{display:block;font-weight:400;font-size:12px;margin-top:2px}.scr-lead{margin:-4px 0 6px}.scr-bar{display:flex;align-items:flex-end;gap:10px;margin:12px 0 4px}.scr-bar label{display:flex;flex-direction:column;gap:4px;flex:1;max-width:60%}.scr-bar label span{font-size:12px;color:var(--mute)}.scr-bar .chip{margin-left:auto}
 .chip{min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;cursor:pointer}
 .chip.on{background:#3ecfb2;border-color:#3ecfb2;color:#0b1715;font-weight:700}.chip.on.b{background:var(--up);border-color:var(--up);color:#fff}.chip.on.s{background:var(--dn);border-color:var(--dn);color:#06160a}
 .chip.clr{color:var(--mute)}
@@ -956,15 +957,14 @@ document.addEventListener("click", e => {
 
 /* ===== スクリーニング ===== */
 S.sf = (() => { try { return JSON.parse(localStorage.getItem("t16sf") || "null") || {}; } catch (e) { return {}; } })();
-const SF_DEF = { buy: 0, sell: 0, ov: "", mkt: "", sort: "cap", c: {}, f: {} };
-const SF_FLAGS = [["vol", "出来高急増（上げ）", 17, "s"], ["h52", "52週高値更新", 18, "b"], ["l52", "52週安値更新", 18, "s"], ["obv", "OBVが買い", 15, "b"]];
+const SF_DEF = { buy: 0, sell: 0, ov: "", mkt: "", sort: "cap", c: {}, g: {} };
 const SF_COMBO = ["移動平均線＋MACD", "ボリンジャー＋RSI", "一目均衡表＋MACD", "移動平均線＋出来高", "MACD＋RSI"];
 async function loadScreen() {
   if (S.scr !== undefined) return; S.scr = "loading";
   try { const r = await fetch("data/screen.json", { cache: "no-cache" }); S.scr = r.ok ? await r.json() : null; } catch (e) { S.scr = null; }
   if (location.hash === "#screen") render();
 }
-function sfGet() { return { ...SF_DEF, ...S.sf, c: { ...(S.sf.c || {}) }, f: { ...(S.sf.f || {}) } }; }
+function sfGet() { const o = { ...SF_DEF, ...S.sf, c: { ...(S.sf.c || {}) }, g: { ...(S.sf.g || {}) } }; delete o.f; return o; }
 function sfSave(o) { S.sf = o; try { localStorage.setItem("t16sf", JSON.stringify(o)); } catch (e) {} }
 function screenRows() {
   const sc = S.scr; if (!sc || !sc.d) return [];
@@ -978,7 +978,7 @@ function screenRows() {
     let ok = true;
     for (const k in f.c) if (f.c[k] && cb[+k] !== f.c[k]) { ok = false; break; }
     if (!ok) continue;
-    for (const [k, , i, want] of SF_FLAGS) if (f.f[k]) { if (k === "vol" ? !(sg[i] === "b") : sg[i] !== want) { ok = false; break; } }
+    for (const k in f.g) if (f.g[k] && !off.has(+k) && sg[+k] !== f.g[k]) { ok = false; break; }
     if (!ok) continue;
     const x = S.lmap && S.lmap.get(code); const mk = x ? x[2] : "";
     if (f.mkt && mk !== f.mkt) continue;
@@ -998,31 +998,50 @@ function screenResults() {
     <span class="scr-c">買${r.b}・売${r.s}${r.vr >= 1.5 ? `・出来高${r.vr.toFixed(1)}倍` : ""}</span></button>`).join("");
   return `<p class="note">${S.scr.asof ? S.scr.asof.slice(5).replace("-", "/") + " 終値で判定・" : ""}${rows.length.toLocaleString()}銘柄が該当${rows.length > 100 ? "（上位100件を表示）" : ""}</p><div class="scr-list">${list || `<p class="note" style="padding:14px">条件に合う銘柄はありません</p>`}</div>`;
 }
+// よく使う条件（ワンタップ）。押すと条件をまるごと置き換える
+const SF_PRESETS = [
+  ["buy", "買いサインが多い", N => ({ ov: "b", sort: "buy", buy: Math.ceil(N / 2) })],
+  ["sell", "売りサインが多い", N => ({ ov: "s", sort: "sell", sell: Math.ceil(N / 2) })],
+  ["h52", "52週高値を更新", () => ({ g: { 18: "b" }, sort: "chg" })],
+  ["vol", "出来高が急増", () => ({ g: { 17: "b" }, sort: "vol" })],
+  ["dip", "売られすぎから反発", () => ({ c: { 1: "b" }, sort: "cap" })],
+  ["gc", "上昇トレンド入り", () => ({ c: { 0: "b" }, sort: "cap" })]
+];
+const sfNorm = o => { const f = { ...SF_DEF, ...o, c: { ...(o.c || {}) }, g: { ...(o.g || {}) } }; delete f.f; for (const k in f.c) if (!f.c[k]) delete f.c[k]; for (const k in f.g) if (!f.g[k]) delete f.g[k]; return JSON.stringify(f); };
 function screenView() {
   const f = sfGet(), N = T16.NAMES.length - T16.getOff().length;
   const opt = (v, cur, l) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${l}</option>`;
-  const nums = cur => Array.from({ length: N + 1 }, (_, i) => opt(i, cur, i ? `${i}個以上` : "指定なし")).join("");
-  return `<a class="back" href="#">← 一覧へ</a><h2 class="scr-h">スクリーニング</h2>
-  <div class="scr-f">
-    <label><span>買いランプ</span><select data-sf="buy">${nums(f.buy)}</select></label>
-    <label><span>売りランプ</span><select data-sf="sell">${nums(f.sell)}</select></label>
-    <label><span>総合</span><select data-sf="ov">${opt("", f.ov, "指定なし")}${opt("b", f.ov, "買いシグナル優勢")}${opt("s", f.ov, "売りシグナル優勢")}</select></label>
+  const nums = cur => Array.from({ length: N + 1 }, (_, i) => opt(i, cur, i ? `${i}個以上（${N}個中）` : "こだわらない")).join("");
+  const curK = sfNorm(f), act = SF_PRESETS.find(([, , g]) => sfNorm(g(N)) === curK);
+  const nDet = (f.buy ? 1 : 0) + (f.sell ? 1 : 0) + (f.ov ? 1 : 0) + (f.mkt ? 1 : 0) + Object.values(f.c).filter(Boolean).length + Object.values(f.g).filter(Boolean).length;
+  const offS = new Set(T16.getOff());
+  const det = `<div class="scr-f">
+    <label><span>買いサインの数</span><select data-sf="buy">${nums(f.buy)}</select></label>
+    <label><span>売りサインの数</span><select data-sf="sell">${nums(f.sell)}</select></label>
+    <label><span>総合判定</span><select data-sf="ov">${opt("", f.ov, "こだわらない")}${opt("b", f.ov, "買い寄り")}${opt("s", f.ov, "売り寄り")}</select></label>
     <label><span>市場</span><select data-sf="mkt">${opt("", f.mkt, "すべて")}${opt("P", f.mkt, "プライム")}${opt("S", f.mkt, "スタンダード")}${opt("G", f.mkt, "グロース")}</select></label>
-    <label><span>並び順</span><select data-sf="sort">${opt("cap", f.sort, "時価総額")}${opt("buy", f.sort, "買いが多い順")}${opt("sell", f.sort, "売りが多い順")}${opt("chg", f.sort, "上昇率")}${opt("vol", f.sort, "出来高倍率")}</select></label>
   </div>
-  <h4 class="scr-sh">組み合わせシグナル</h4>
-  <div class="scr-chips">${SF_COMBO.map((n, i) => `<button type="button" data-sfc="${i}" class="chip${f.c[i] ? " on " + f.c[i] : ""}">${n}${f.c[i] === "b" ? "：買" : f.c[i] === "s" ? "：売" : ""}</button>`).join("")}</div>
-  <h4 class="scr-sh">その他の条件</h4>
-  <div class="scr-chips">${SF_FLAGS.map(([k, l]) => `<button type="button" data-sff="${k}" class="chip${f.f[k] ? " on" : ""}">${l}</button>`).join("")}
-  <button type="button" data-sfreset class="chip clr">条件をリセット</button></div>
+  <h4 class="scr-sh">組み合わせシグナル <span class="note">タップで 買い → 売り → 解除</span></h4>
+  <div class="scr-chips">${SF_COMBO.map((n, i) => `<button type="button" data-sfc="${i}" class="chip${f.c[i] ? " on " + f.c[i] : ""}">${n}${f.c[i] === "b" ? "：買い" : f.c[i] === "s" ? "：売り" : ""}</button>`).join("")}</div>
+  <h4 class="scr-sh">指標ごとのサイン <span class="note">タップで 買い → 売り → 解除</span></h4>
+  <div class="scr-chips">${T16.NAMES.map((n, i) => offS.has(i) ? "" : `<button type="button" data-sfg="${i}" class="chip${f.g[i] ? " on " + f.g[i] : ""}">${n}${f.g[i] === "b" ? "：買い" : f.g[i] === "s" ? "：売り" : ""}</button>`).join("")}</div>
+  <p class="note">判定は初期の基準値・期間で計算しています。設定で使わないことにした指標は、ここにも数にも入りません。</p>`;
+  return `<a class="back" href="#">← 一覧へ</a><h2 class="scr-h">スクリーニング</h2>
+  <p class="note scr-lead">全銘柄から、条件に合う銘柄を探します。</p>
+  <h4 class="scr-sh">よく使う条件</h4>
+  <div class="scr-chips">${SF_PRESETS.map(([k, l]) => `<button type="button" data-sfp="${k}" class="chip${act && act[0] === k ? " on b" : ""}">${l}</button>`).join("")}</div>
+  ${secBox("sdet", "条件を細かく指定", nDet ? `${nDet}個指定中` : "指定なし", det)}
+  <div class="scr-bar"><label><span>並び順</span><select data-sf="sort">${opt("cap", f.sort, "時価総額が大きい順")}${opt("buy", f.sort, "買いサインが多い順")}${opt("sell", f.sort, "売りサインが多い順")}${opt("chg", f.sort, "上昇率が高い順")}${opt("vol", f.sort, "出来高が増えた順")}</select></label>${nDet || f.sort !== "cap" ? `<button type="button" data-sfreset class="chip clr">条件をリセット</button>` : ""}</div>
   <div id="scrres">${screenResults()}</div>`;
 }
 const scrPaint = () => { const v = document.getElementById("view"); if (location.hash === "#screen" && v) v.innerHTML = screenView(); };
 document.addEventListener("change", e => { const el = e.target.closest && e.target.closest("[data-sf]"); if (!el) return; const f = sfGet(); const k = el.dataset.sf; f[k] = ["buy", "sell"].includes(k) ? +el.value : el.value; sfSave(f); scrPaint(); });
 document.addEventListener("click", async e => {
-  const c = e.target.closest("[data-sfc]"), fl = e.target.closest("[data-sff]"), rs = e.target.closest("[data-sfreset]"), op = e.target.closest("[data-open]");
+  const c = e.target.closest("[data-sfc]"), fl = e.target.closest("[data-sfg]"), rs = e.target.closest("[data-sfreset]"), op = e.target.closest("[data-open]");
+  const pr = e.target.closest("[data-sfp]");
+  if (pr) { const N = T16.NAMES.length - T16.getOff().length, x = SF_PRESETS.find(p => p[0] === pr.dataset.sfp), f = sfGet(); sfSave(x && sfNorm(x[2](N)) !== sfNorm(f) ? JSON.parse(sfNorm(x[2](N))) : {}); scrPaint(); return; }
   if (c) { const f = sfGet(), i = c.dataset.sfc; f.c[i] = !f.c[i] ? "b" : f.c[i] === "b" ? "s" : ""; sfSave(f); scrPaint(); }
-  else if (fl) { const f = sfGet(), k = fl.dataset.sff; f.f[k] = !f.f[k]; sfSave(f); scrPaint(); }
+  else if (fl) { const f = sfGet(), k = fl.dataset.sfg; f.g[k] = !f.g[k] ? "b" : f.g[k] === "b" ? "s" : ""; sfSave(f); scrPaint(); }
   else if (rs) { sfSave({}); scrPaint(); }
   else if (op) {
     const code = op.dataset.open;
@@ -1264,7 +1283,7 @@ function pushBox() {
   else body = `<p class="note">登録している銘柄で、平日の引け後（16時半ごろ）に次のことが起きたら通知します。</p>
     ${PUSH_CONDS.map(([k, l]) => `<label class="pc"><input type="checkbox" data-pc="${k}"${st.conds.includes(k) ? " checked" : ""}>${l}</label>`).join("")}
     <button type="button" id="pushbtn" class="pushbtn${st.on ? " on" : ""}">${st.on ? "通知をオフにする" : "通知をオンにする"}</button>${S.pushMsg ? `<p class="note pmsg">${esc(S.pushMsg)}</p>` : ""}`;
-  return `<div class="thbox"><h4>通知</h4>${body}</div>`;
+  return body;
 }
 document.addEventListener("click", async e => {
   if (!e.target.closest("#pushbtn")) return;
@@ -1285,7 +1304,7 @@ function acctBox() {
   const body = u
     ? `<p class="note">${esc(u.email || u.name || "Googleアカウント")} でログイン中です。登録銘柄と設定（基準値・期間・使う指標）はアカウントに保存され、ほかの端末でログインしても同じになります。</p><button type="button" id="acctout" class="thrst">ログアウト</button>`
     : `<p class="note">Googleでログインすると、登録銘柄と設定（基準値・期間・使う指標）がアカウントに保存され、ほかの端末でも同じになります。今この端末に登録している銘柄も引き継がれます。</p><button type="button" id="acctin" class="pushbtn">Googleでログイン</button>`;
-  return `<div class="thbox"><h4>アカウント</h4>${body}${S.acctMsg ? `<p class="note pmsg">${esc(S.acctMsg)}</p>` : ""}</div>`;
+  return body + (S.acctMsg ? `<p class="note pmsg">${esc(S.acctMsg)}</p>` : "");
 }
 window.T16AcctChanged = () => drawRules();
 document.addEventListener("click", async e => {
@@ -1296,17 +1315,28 @@ document.addEventListener("click", async e => {
   catch (x) { S.acctMsg = "うまくいきませんでした（" + (x.code || x.message) + "）"; }
   drawRules();
 });
+// 設定は4つの開閉式の見出しに分ける（開いているものは描き直しても開いたまま）
+S.sec = S.sec || new Set();
+const secBox = (id, title, sub, inner) => `<details class="sec" data-sec="${id}"${S.sec.has(id) ? " open" : ""}><summary><b>${title}</b><span class="secs">${sub}</span></summary><div class="secb">${inner}</div></details>`;
+document.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches("details.sec")) d.open ? S.sec.add(d.dataset.sec) : S.sec.delete(d.dataset.sec); }, true);
 function rulesBox() {
   const th = T16.getTH(), off = new Set(T16.getOff()), dirty = off.size > 0 || Object.keys(T16.DEF).some(k => th[k] !== T16.DEF[k]), rs = T16.rules();
   const inp = k => `<input type="number" inputmode="decimal" step="any" class="thi${th[k] !== T16.DEF[k] ? " chg" : ""}" data-th="${k}" value="${th[k]}">`;
-  return `<h3 class="dlgh">設定</h3>${acctBox()}<div class="ru useall"><label class="use"><input type="checkbox" data-useall="${off.size ? 1 : 0}"${off.size ? "" : " checked"}${off.size && off.size < T16.NAMES.length ? " data-mixed" : ""}><b>すべて</b></label><span class="note">（${T16.NAMES.length - off.size}/${T16.NAMES.length}個を使用中）</span></div>${off.size >= T16.NAMES.length ? `<p class="usewarn">指標が1つも選ばれていません。使う指標にチェックを入れてください。</p>` : ""}<div class="rl">${T16.NAMES.map((n, i) => `<div class="ru${off.has(i) ? " off" : ""}"><label class="use"><input type="checkbox" data-use="${i}"${off.has(i) ? "" : " checked"}><b>${n}</b></label>（${esc(rs.R[i][0])}）<span class="rt">${esc(rs.R[i][1])}</span></div>`).join("")}
-  <div>${rs.ov}</div>
-  <div class="thbox"><h4>基準値</h4>
+  const nUse = T16.NAMES.length - off.size, thChg = Object.keys(T16.DEF).filter(k => th[k] !== T16.DEF[k]).length;
+  const A = window.T16Acct, u = A && A.user(), P = window.T16Push, pon = P && P.state().on;
+  const ind = `<div class="ru useall"><label class="use"><input type="checkbox" data-useall="${off.size ? 1 : 0}"${off.size ? "" : " checked"}${off.size && off.size < T16.NAMES.length ? " data-mixed" : ""}><b>すべて</b></label></div>${off.size >= T16.NAMES.length ? `<p class="usewarn">指標が1つも選ばれていません。使う指標にチェックを入れてください。</p>` : ""}<div class="rl">${T16.NAMES.map((n, i) => `<div class="ru${off.has(i) ? " off" : ""}"><label class="use"><input type="checkbox" data-use="${i}"${off.has(i) ? "" : " checked"}><b>${n}</b></label>（${esc(rs.R[i][0])}）<span class="rt">${esc(rs.R[i][1])}</span></div>`).join("")}
+  <div>${rs.ov}</div></div>`;
+  const thp = `<p class="note">数字を変えると、すべての銘柄の判定にすぐ反映されます。</p><div class="thbox"><h4>基準値</h4>
   ${TH_UI.map(([i, fs]) => `<div class="thr${off.has(i) ? " off" : ""}"><b>${i < 0 ? "総合" : T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
   </div><div class="thbox"><h4>期間</h4>
   ${PER_UI.map(([i, fs]) => `<div class="thr${off.has(i) ? " off" : ""}"><b>${T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
-  <p class="note">判定に使う日数です（スクリーニングは初期値で計算）。</p>
-  <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>基準値・期間を初期値に戻す</button></div>${pushBox()}</div>`;
+  <p class="note">判定に使う日数です。</p></div>
+  <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>基準値・期間を初期値に戻す</button>`;
+  return `<h3 class="dlgh">設定</h3>
+  ${secBox("acct", "アカウント", u ? "ログイン中" : "未ログイン", acctBox())}
+  ${secBox("ind", "使う指標", `${nUse}/${T16.NAMES.length}個`, ind)}
+  ${secBox("th", "基準値・期間", thChg ? `${thChg}か所変更` : "初期値", thp)}
+  ${secBox("push", "通知", pon ? "オン" : "オフ", pushBox())}`;
 }
 function applyTH(o, use, remote) {
   T16.setTH(o); if (use) T16.setOff(use); S.bt = {};
