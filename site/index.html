@@ -65,9 +65,11 @@ html[lang=en] .rt{margin-left:.35em}
 .bh{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13px;flex-wrap:wrap}.bh .bblock{border:1px solid var(--line);background:none;color:var(--mute,#9a9fa6);border-radius:999px;cursor:pointer}
 .bt{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6}
 .berr{color:#e5484d}
-.ptabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:14px 0 10px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;position:sticky;top:0;z-index:5}
-.ptabs button{min-height:36px;border:0;border-radius:999px;background:none;color:var(--mute,#9a9fa6);font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
-.ptabs button.on{background:#3ecfb2;color:#0b1715}
+.ptabs{display:flex;gap:22px;margin:14px -16px 12px;padding:0 16px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+.ptabs::-webkit-scrollbar{display:none}
+.ptabs button{position:relative;flex:none;padding:12px 2px 11px;border:0;background:none;color:var(--mute,#9a9fa6);font-weight:500;font-size:16px;cursor:pointer;white-space:nowrap}
+.ptabs button.on{color:var(--ink);font-weight:800}
+.ptabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:#3ecfb2}
 .panes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:flex-start;transition:height .2s;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .panes::-webkit-scrollbar{display:none}
 .pane{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
@@ -777,6 +779,7 @@ function paneSync(i, smooth) {
   const w = $("#panes"); if (!w) return;
   S.pane = i;
   document.querySelectorAll(".ptabs button").forEach(b => b.classList.toggle("on", +b.dataset.pane === i));
+  const ob = document.querySelector(".ptabs button.on"); if (ob) ob.scrollIntoView({ block: "nearest", inline: "nearest" });
   if (smooth !== null) w.scrollTo({ left: i * w.clientWidth, behavior: smooth ? "smooth" : "auto" });
   paneFit();
 }
