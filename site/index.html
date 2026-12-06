@@ -439,8 +439,8 @@ const T16 = (() => {
     if (n < 90) throw new Error(`データが${n}本しかありません（90本以上必要）`);
     const D = bars.map(b => b.d), O = bars.map(b => b.o), H = bars.map(b => b.h), L = bars.map(b => b.l), C = bars.map(b => b.c);
     const x = { D, O, H, L, C };
-    x.ma5 = sma(C, 5); x.ma25 = sma(C, 25); x.ma75 = sma(C, 75);
-    const m20 = sma(C, 20), s20 = rolling(C, 20, a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); });
+    x.ma5 = sma(C, P("pMa1")); x.ma25 = sma(C, P("pMa2")); x.ma75 = sma(C, P("pMa3"));
+    const m20 = sma(C, P("pBb")), s20 = rolling(C, P("pBb"), a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); });
     x.bbu2 = m20.map((m, i) => m + 2 * s20[i]); x.bbl2 = m20.map((m, i) => m - 2 * s20[i]);
     x.pctb = C.map((c, i) => (c - x.bbl2[i]) / (x.bbu2[i] - x.bbl2[i])); x.bw = m20.map((m, i) => (x.bbu2[i] - x.bbl2[i]) / m * 100);
     const mid = p => { const a = rmax(H, p), b = rmin(L, p); return a.map((v, i) => (v + b[i]) / 2); };
@@ -483,31 +483,32 @@ const T16 = (() => {
     x.dev25 = C.map((c, i) => (c / x.ma25[i] - 1) * 100);
     // RSI
     const gu = C.map((c, i) => i ? Math.max(c - C[i - 1], 0) : 0), gd = C.map((c, i) => i ? Math.max(C[i - 1] - c, 0) : 0);
-    x.rsi = C.map(() => NaN_); let au = mean(gu.slice(1, 15)), ad = mean(gd.slice(1, 15));
-    x.rsi[14] = ad > 0 ? 100 - 100 / (1 + au / ad) : 100;
-    for (let i = 15; i < n; i++) { au = (au * 13 + gu[i]) / 14; ad = (ad * 13 + gd[i]) / 14; x.rsi[i] = ad > 0 ? 100 - 100 / (1 + au / ad) : 100; }
+    const rp = P("pRsi");
+    x.rsi = C.map(() => NaN_); let au = mean(gu.slice(1, rp + 1)), ad = mean(gd.slice(1, rp + 1));
+    x.rsi[rp] = ad > 0 ? 100 - 100 / (1 + au / ad) : 100;
+    for (let i = rp + 1; i < n; i++) { au = (au * (rp - 1) + gu[i]) / rp; ad = (ad * (rp - 1) + gd[i]) / rp; x.rsi[i] = ad > 0 ? 100 - 100 / (1 + au / ad) : 100; }
     // RCI
-    for (const p of [9, 26, 52]) {
-      x["rci" + p] = C.map((_, i) => {
+    for (const [key, p] of [["rci9", P("pRci")], ["rci26", 26], ["rci52", 52]]) {
+      x[key] = C.map((_, i) => {
         if (i < p - 1) return NaN_;
         const pr = rankDesc(C.slice(i - p + 1, i + 1)); let ss = 0;
         for (let k = 0; k < p; k++) ss += (p - k - pr[k]) ** 2;
         return (1 - 6 * ss / (p * (p * p - 1))) * 100;
       });
     }
-    const tp = C.map((c, i) => (H[i] + L[i] + c) / 3), tpm = sma(tp, 20);
-    const md = rolling(tp, 20, w => { const m = mean(w); return mean(w.map(v => Math.abs(v - m))); });
+    const tp = C.map((c, i) => (H[i] + L[i] + c) / 3), tpm = sma(tp, P("pCci"));
+    const md = rolling(tp, P("pCci"), w => { const m = mean(w); return mean(w.map(v => Math.abs(v - m))); });
     x.cci = tp.map((v, i) => (v - tpm[i]) / (0.015 * md[i]));
-    const e12 = ewm(C, 12), e26 = ewm(C, 26);
-    x.macd = e12.map((v, i) => v - e26[i]); x.sig = ewm(x.macd, 9); x.hist = x.macd.map((v, i) => v - x.sig[i]);
-    const ll = rmin(L, 14), hh = rmax(H, 14);
+    const e12 = ewm(C, P("pMacdF")), e26 = ewm(C, P("pMacdS"));
+    x.macd = e12.map((v, i) => v - e26[i]); x.sig = ewm(x.macd, P("pMacdG")); x.hist = x.macd.map((v, i) => v - x.sig[i]);
+    const ll = rmin(L, P("pSt")), hh = rmax(H, P("pSt"));
     x.k = C.map((c, i) => (c - ll[i]) / (hh[i] - ll[i]) * 100);
     const num3 = rolling(C.map((c, i) => c - ll[i]), 3, w => w.reduce((p, q) => p + q, 0));
     const den3 = rolling(C.map((c, i) => hh[i] - ll[i]), 3, w => w.reduce((p, q) => p + q, 0));
     x.dd = num3.map((v, i) => v / den3[i] * 100); x.sd = sma(x.dd, 3).map((v, i) => i < 2 || !isN(x.dd[i - 2]) ? NaN_ : v);
-    x.psy = rolling(C.map((c, i) => i && c > C[i - 1] ? 1 : 0), 12, w => w.reduce((p, q) => p + q, 0) / 12 * 100);
+    x.psy = rolling(C.map((c, i) => i && c > C[i - 1] ? 1 : 0), P("pPsy"), w => w.reduce((p, q) => p + q, 0) / w.length * 100);
     x.wr = C.map((c, i) => (hh[i] - c) / (hh[i] - ll[i]) * -100);
-    x.mom = C.map((c, i) => i >= 10 ? c - C[i - 10] : NaN_);
+    const mp = P("pMom"); x.mom = C.map((c, i) => i >= mp ? c - C[i - mp] : NaN_);
     const V = bars.map(b => +b.v || 0); x.V = V;
     x.obv = []; C.forEach((c, i) => { x.obv[i] = i === 0 ? 0 : x.obv[i - 1] + (c > C[i - 1] ? V[i] : c < C[i - 1] ? -V[i] : 0); });
     x.obvma = sma(x.obv, 20);
@@ -546,7 +547,10 @@ const T16 = (() => {
     "RSI", "RCI", "CCI", "MACD", "ストキャスティクス", "サイコロジカルライン", "ウィリアムズ%R", "モメンタム", "OBV", "出来高急増", "52週高値・安値"];
   const NI = NAMES.length;
   const DEF = { ma: 2, bbS: 1, bbB: 0, adx: 20, envS: 5, envB: -5, fibB: 61.8, fibS: 23.6, rsiS: 70, rsiB: 30, rciS: 80, rciB: -80,
-    cciS: 100, cciB: -100, stS: 80, stB: 20, psyS: 75, psyB: 25, wrS: -20, wrB: -80, volX: 2, ov: 4 };
+    cciS: 100, cciB: -100, stS: 80, stB: 20, psyS: 75, psyB: 25, wrS: -20, wrB: -80, volX: 2, ov: 4,
+    pMa1: 5, pMa2: 25, pMa3: 75, pBb: 20, pRsi: 14, pRci: 9, pCci: 20, pMacdF: 12, pMacdS: 26, pMacdG: 9, pSt: 14, pPsy: 12, pMom: 10 };
+  const PMAX = { pMa1: 60, pMa2: 100, pMa3: 120, pBb: 60, pRsi: 60, pRci: 52, pCci: 60, pMacdF: 60, pMacdS: 100, pMacdG: 30, pSt: 60, pPsy: 60, pMom: 60 };
+  const P = k => Math.max(2, Math.min(PMAX[k] || 60, Math.round(TH[k]) || DEF[k]));
   let TH = { ...DEF };
   try { const o = JSON.parse(localStorage.getItem("t16th") || "{}"); for (const k in DEF) if (isFinite(o[k]) && o[k] !== null && o[k] !== "") TH[k] = +o[k]; } catch (e) {}
   function setTH(o) {
@@ -564,22 +568,22 @@ const T16 = (() => {
   function rules() {
     const t = TH, o = t.ov;
     const R = [
-      ["5/25/75日", `「5日線>25日線」「25日線>75日線」「終値>25日線」を+1/−1で数え、+${t.ma}以上=買い、−${t.ma}以下=売り`, `Counts 5MA>25MA, 25MA>75MA and close>25MA as +1/−1: +${t.ma} or more = Buy, −${t.ma} or less = Sell`],
-      ["20日・±2σ", `%B が${t.bbS}以上=売り（過熱）、${t.bbB}以下=買い（売られ過ぎ）`, `%B of ${t.bbS} or more = Sell (overbought), ${t.bbB} or less = Buy (oversold)`],
+      [`${P("pMa1")}/${P("pMa2")}/${P("pMa3")}日`, `「短期線>中期線」「中期線>長期線」「終値>中期線」を+1/−1で数え、+${t.ma}以上=買い、−${t.ma}以下=売り`, `Counts 5MA>25MA, 25MA>75MA and close>25MA as +1/−1: +${t.ma} or more = Buy, −${t.ma} or less = Sell`],
+      [`${P("pBb")}日・±2σ`, `%B が${t.bbS}以上=売り（過熱）、${t.bbB}以下=買い（売られ過ぎ）`, `%B of ${t.bbS} or more = Sell (overbought), ${t.bbB} or less = Buy (oversold)`],
       ["9/26/52", "三役好転=買い、三役逆転=売り"],
       ["14日", `ADXが${t.adx}以上かつ上昇中で、+DI>−DI=買い、−DI>+DI=売り`, `ADX ${t.adx}+ and rising: +DI>−DI = Buy, −DI>+DI = Sell`],
       ["AF 0.02〜0.2", "上昇トレンド中=買い、下降トレンド中=売り"],
       ["5本", "終値が直近の上フラクタルを上抜け=買い、下フラクタルを下抜け=売り"],
       ["25日線±3/5/10%", `25日線から${sgn(t.envS)}%以上=売り、${sgn(t.envB)}%以下=買い`, `${sgn(t.envS)}% or more from the 25-day MA = Sell, ${sgn(t.envB)}% or less = Buy`],
       ["直近40日", `高値→安値の戻り率${t.fibB}%以上=買い、${t.fibS}%以下=売り`, `Retracement from high to low of ${t.fibB}% or more = Buy, ${t.fibS}% or less = Sell`],
-      ["14日", `${t.rsiS}以上=売り、${t.rsiB}以下=買い`, `${t.rsiS} or more = Sell, ${t.rsiB} or less = Buy`],
-      ["9/26/52日", `9日RCIが${sgn(t.rciS)}以上=売り、${sgn(t.rciB)}以下=買い`, `9-day RCI ${sgn(t.rciS)} or more = Sell, ${sgn(t.rciB)} or less = Buy`],
-      ["20日", `${sgn(t.cciS)}以上=売り、${sgn(t.cciB)}以下=買い`, `${sgn(t.cciS)} or more = Sell, ${sgn(t.cciB)} or less = Buy`],
-      ["12/26/9", "MACD>シグナル=買い、<シグナル=売り"],
-      ["14/3/3", `%Dが${t.stS}以上で%D<Slow%D=売り、${t.stB}以下で%D>Slow%D=買い`, `%D ${t.stS}+ and %D<Slow%D = Sell, %D ${t.stB} or less and %D>Slow%D = Buy`],
-      ["12日", `${t.psyS}%以上=売り、${t.psyB}%以下=買い`, `${t.psyS}% or more = Sell, ${t.psyB}% or less = Buy`],
-      ["14日", `${sgn(t.wrS)}以上（または直近2日で下抜け）=売り、${sgn(t.wrB)}以下（または上抜け）=買い`, `${sgn(t.wrS)} or above (or crossed down in the last 2 days) = Sell, ${sgn(t.wrB)} or below (or crossed up) = Buy`],
-      ["10日", "プラス=買い、マイナス=売り"],
+      [`${P("pRsi")}日`, `${t.rsiS}以上=売り、${t.rsiB}以下=買い`, `${t.rsiS} or more = Sell, ${t.rsiB} or less = Buy`],
+      [`${P("pRci")}/26/52日`, `短期RCIが${sgn(t.rciS)}以上=売り、${sgn(t.rciB)}以下=買い`, `9-day RCI ${sgn(t.rciS)} or more = Sell, ${sgn(t.rciB)} or less = Buy`],
+      [`${P("pCci")}日`, `${sgn(t.cciS)}以上=売り、${sgn(t.cciB)}以下=買い`, `${sgn(t.cciS)} or more = Sell, ${sgn(t.cciB)} or less = Buy`],
+      [`${P("pMacdF")}/${P("pMacdS")}/${P("pMacdG")}`, "MACD>シグナル=買い、<シグナル=売り"],
+      [`${P("pSt")}/3/3`, `%Dが${t.stS}以上で%D<Slow%D=売り、${t.stB}以下で%D>Slow%D=買い`, `%D ${t.stS}+ and %D<Slow%D = Sell, %D ${t.stB} or less and %D>Slow%D = Buy`],
+      [`${P("pPsy")}日`, `${t.psyS}%以上=売り、${t.psyB}%以下=買い`, `${t.psyS}% or more = Sell, ${t.psyB}% or less = Buy`],
+      [`${P("pSt")}日`, `${sgn(t.wrS)}以上（または直近2日で下抜け）=売り、${sgn(t.wrB)}以下（または上抜け）=買い`, `${sgn(t.wrS)} or above (or crossed down in the last 2 days) = Sell, ${sgn(t.wrB)} or below (or crossed up) = Buy`],
+      [`${P("pMom")}日`, "プラス=買い、マイナス=売り"],
       ["20日平均", "OBVが20日平均より上で5日前より増えている=買い、下で減っている=売り", "OBV above its 20-day average and higher than 5 days ago = Buy, below and lower = Sell"],
       ["20日平均比", `出来高が20日平均の${t.volX}倍以上で上げた=買い、下げた=売り`, `Volume ${t.volX}x the 20-day average or more on an up day = Buy, on a down day = Sell`],
       ["過去52週", "終値が過去52週の高値を上抜け=買い、安値を下抜け=売り", "Close above the prior 52-week high = Buy, below the prior 52-week low = Sell"]];
@@ -597,7 +601,7 @@ const T16 = (() => {
     const xs = (c, up = "GC", dn = "DC") => c ? `（${fd(D[c[0]])} ${c[1] > 0 ? up : dn}）` : "";
     const arrow = a => a[T] > a[T - 1] ? "↑" : a[T] < a[T - 1] ? "↓" : "→";
     const sc = sign(x.ma5[T] - x.ma25[T]) + sign(x.ma25[T] - x.ma75[T]) + sign(C[T] - x.ma25[T]);
-    add(sc >= TH.ma ? "買" : sc <= -TH.ma ? "売" : "中", `5日 ${fp(x.ma5[T])} / 25日 ${fp(x.ma25[T])}${arrow(x.ma25)} / 75日 ${fp(x.ma75[T])}${arrow(x.ma75)}　5-25${xs(x.x525)}　25-75${xs(x.x2575)}`);
+    add(sc >= TH.ma ? "買" : sc <= -TH.ma ? "売" : "中", `${P("pMa1")}日 ${fp(x.ma5[T])} / ${P("pMa2")}日 ${fp(x.ma25[T])}${arrow(x.ma25)} / ${P("pMa3")}日 ${fp(x.ma75[T])}${arrow(x.ma75)}　${P("pMa1")}-${P("pMa2")}${xs(x.x525)}　${P("pMa2")}-${P("pMa3")}${xs(x.x2575)}`);
     const pb = x.pctb[T];
     add(pb >= TH.bbS ? "売" : pb <= TH.bbB ? "買" : "中", `%B ${pb.toFixed(2)} / バンド幅 ${x.bw[T].toFixed(1)}%　+2σ ${fp(x.bbu2[T])}・−2σ ${fp(x.bbl2[T])}`);
     const tk = x.tenkan[T], kj = x.kijun[T], top = Math.max(x.sA[T], x.sB[T]), bot = Math.min(x.sA[T], x.sB[T]);
@@ -629,11 +633,11 @@ const T16 = (() => {
     add(mc > sg ? "買" : mc < sg ? "売" : "中", `MACD ${mc.toFixed(1)} / シグナル ${sg.toFixed(1)}（0ライン${mc > 0 ? "より上" : "より下"}）${xs(x.xmacd)}`);
     const dd = x.dd[T], sd = x.sd[T];
     add(dd >= TH.stS && dd < sd ? "売" : dd <= TH.stB && dd > sd ? "買" : "中", `%K ${x.k[T].toFixed(1)} / %D ${dd.toFixed(1)} / Slow%D ${sd.toFixed(1)}${dd >= TH.stS ? "（過熱圏）" : dd <= TH.stB ? "（売られ過ぎ圏）" : ""}`);
-    const ps = x.psy[T]; add(ps >= TH.psyS ? "売" : ps <= TH.psyB ? "買" : "中", `${ps.toFixed(1)}%（12日中${Math.round(ps * 12 / 100)}日上昇）`);
+    const ps = x.psy[T]; add(ps >= TH.psyS ? "売" : ps <= TH.psyB ? "買" : "中", `${ps.toFixed(1)}%（${P("pPsy")}日中${Math.round(ps * P("pPsy") / 100)}日上昇）`);
     const wr = x.wr, rec = [wr[T - 2], wr[T - 1]];
     const sell = wr[T] >= TH.wrS || (Math.max(...rec) >= TH.wrS && wr[T] < TH.wrS), buy = wr[T] <= TH.wrB || (Math.min(...rec) <= TH.wrB && wr[T] > TH.wrB);
     add(sell ? "売" : buy ? "買" : "中", wr[T].toFixed(1));
-    const mo = x.mom[T]; add(mo > 0 ? "買" : mo < 0 ? "売" : "中", `${mo >= 0 ? "+" : ""}${mo.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}（10日前比）`);
+    const mo = x.mom[T]; add(mo > 0 ? "買" : mo < 0 ? "売" : "中", `${mo >= 0 ? "+" : ""}${mo.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}（${P("pMom")}日前比）`);
     const ob = x.obv[T], om = x.obvma[T], o5 = x.obv[T - 5], fv = v => Math.abs(v) >= 1e8 ? (v / 1e8).toFixed(1) + "億" : Math.abs(v) >= 1e4 ? Math.round(v / 1e4).toLocaleString() + "万" : Math.round(v).toLocaleString();
     if (!x.V[T] && !x.V[T - 1]) add("中", "出来高データなし");
     else add(ob > om && ob > o5 ? "買" : ob < om && ob < o5 ? "売" : "中", `OBV ${fv(ob)}（20日平均 ${fv(om)}・5日前 ${fv(o5)}）　${ob > om ? "平均より上" : "平均より下"}・${ob > o5 ? "増加" : ob < o5 ? "減少" : "横ばい"}`);
@@ -1191,6 +1195,16 @@ function detailView(key) {
   ${delBox}${foot()}`;
 }
 
+const PER_UI = [
+  [0, [["短期", "pMa1", "日"], ["中期", "pMa2", "日"], ["長期", "pMa3", "日"]]],
+  [1, [["", "pBb", "日"]]],
+  [8, [["", "pRsi", "日"]]],
+  [9, [["短期", "pRci", "日"]]],
+  [10, [["", "pCci", "日"]]],
+  [11, [["短期", "pMacdF", ""], ["長期", "pMacdS", ""], ["シグナル", "pMacdG", ""]]],
+  [12, [["", "pSt", "日"]]],
+  [13, [["", "pPsy", "日"]]],
+  [15, [["", "pMom", "日"]]]];
 const TH_UI = [
   [0, [["スコア", "ma", "以上で買い（−側で売り）"]]],
   [1, [["%B", "bbS", "以上で売り"], ["%B", "bbB", "以下で買い"]]],
@@ -1205,7 +1219,7 @@ const TH_UI = [
   [14, [["", "wrS", "以上で売り"], ["", "wrB", "以下で買い"]]],
   [17, [["", "volX", "倍以上で判定"]]],
   [-1, [["±", "ov", "以上で「優勢」"]]]];
-Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "すべて": "All", "指標が1つも選ばれていません。使う指標にチェックを入れてください。": "No indicators selected. Check the ones you want to use.", "倍以上で判定": "x or more: judge", "以下で買い": "or less: Buy",
+Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "すべて": "All", "指標が1つも選ばれていません。使う指標にチェックを入れてください。": "No indicators selected. Check the ones you want to use.", "倍以上で判定": "x or more: judge", "期間": "Periods", "短期": "Short", "中期": "Mid", "長期": "Long", "シグナル": "Signal", "日": "d", "判定に使う日数です（スクリーニングは初期値で計算）。": "Days used for judgments (the screener uses the defaults).", "以下で買い": "or less: Buy",
   "以上で買い": "or more: Buy", "以下で売り": "or less: Sell", "%以上で売り": "% or more: Sell", "%以下で買い": "% or less: Buy", "%以上で買い": "% or more: Buy", "%以下で売り": "% or less: Sell",
   "以上で判定": "or more to judge", "一覧から削除": "Remove from list", "以上で「優勢」": "or more: Strong", "スコア": "Score", "総合": "Overall", "基準値": "Thresholds", "設定": "Settings",
   "初期値に戻す": "Reset to defaults", "（変更あり）": " (customized)", "数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。": "Changes apply to every stock right away (saved on this device)." });
@@ -1229,6 +1243,9 @@ function rulesBox() {
   <div>${rs.ov}</div>
   <div class="thbox"><h4>基準値</h4>
   ${TH_UI.map(([i, fs]) => `<div class="thr${off.has(i) ? " off" : ""}"><b>${i < 0 ? "総合" : T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
+  </div><div class="thbox"><h4>期間</h4>
+  ${PER_UI.map(([i, fs]) => `<div class="thr${off.has(i) ? " off" : ""}"><b>${T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
+  <p class="note">判定に使う日数です（スクリーニングは初期値で計算）。</p>
   <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>初期値に戻す</button></div></div>`;
 }
 function applyTH(o, use) {
@@ -1759,7 +1776,7 @@ function applyIndex(ix) {
   let lang = "ja"; try { lang = localStorage.getItem(KEY) || "ja"; } catch (e) {}
   const EXACT = { "買": "Buy", "売": "Sell", "中": "Neutral", "上": "above", "下": "below", "日足": "Daily", "週足": "Weekly", "月足": "Monthly", "削除": "Delete", "追加": "Add", "外す": "Remove", "やめる": "Cancel", "なし": "none", "東": "TSE" };
   const RX = [
-    [/（12日中(\d+)日上昇）/g, " ($1 of 12 days up)"],
+    [/（(\d+)日中(\d+)日上昇）/g, " ($2 of $1 days up)"], [/（(\d+)日前比）/g, " (vs $1 days ago)"],
     [/注 : (.+?)\(([0-9A-Z]{4})\)を追加しました。/g, "Note: Added $1 ($2)."],
     [/注 : (.+?)\(([0-9A-Z]{4})\)を削除しました。/g, "Note: Removed $1 ($2)."],
     [/注 : (.+?)\(([0-9A-Z]{4})\)はもう登録されています。/g, "Note: $1 ($2) is already on your list."],
@@ -1776,7 +1793,7 @@ function applyIndex(ix) {
     [/(\d+)分足/g, "$1-min"],
     [/(\d+)本線/g, "$1-bar MA"],
     [/(\d+)日間/g, "$1 days"],
-    [/（12日中(\d+)日上昇）/g, " ($1 of 12 days up)"],
+    [/（(\d+)日中(\d+)日上昇）/g, " ($2 of $1 days up)"], [/（(\d+)日前比）/g, " (vs $1 days ago)"],
     [/(\d+)\/(\d+) (\d+):(\d+)時点/g, "$1/$2 $3:$4"],
     [/(\d+)日分（90日分そろうと判定します）/g, "$1 days of data (judged once 90 days are available)"],
     [/(\d+)本しかありません（90本以上必要）/g, "only $1 bars (90+ needed)"],
