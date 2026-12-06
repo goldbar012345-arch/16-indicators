@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sterling Indicators は移転しました</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://sterling-indicators.github.io/">
+<style>body{margin:0;background:#060914;color:#e8ebf2;font:15px/1.8 -apple-system,"Hiragino Sans",sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center;padding:20px}a{color:#7fd8c6}</style>
+</head>
+<body>
+<p>Sterling Indicators は新しいURLに移転しました。<br>自動で移動しない場合は <a id="go" href="https://sterling-indicators.github.io/">https://sterling-indicators.github.io/</a> を開いてください。</p>
+<script>
+// この端末に保存していた登録銘柄・設定を、新しいURLへ引き継ぐ
+(function () {
+  var NEW = "https://sterling-indicators.github.io/", h = location.hash.slice(1), d = {}, n = 0;
+  ["t16watch", "t16th", "t16off", "t16lines", "t16sf", "t16iv", "t16push", "t16lang"].forEach(function (k) { try { var v = localStorage.getItem(k); if (v !== null) { d[k] = v; n++; } } catch (e) {} });
+  var url = NEW;
+  if (n) url += "#import=" + btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") + (h ? "&h=" + encodeURIComponent(h) : "");
+  else if (h) url += "#" + h;
+  document.getElementById("go").href = url;
+  location.replace(url);
+})();
+</script>
+</body>
+</html>

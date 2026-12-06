@@ -1761,6 +1761,15 @@ function goldDots() {
 }
 goldDots(); if (document.fonts) document.fonts.ready.then(goldDots); addEventListener("resize", goldDots);
 // アカウントに保存された一覧で置き換える（クラウド→端末。クラウドへは書き戻さない）
+// 旧URLの転送ページから、端末に保存していた登録銘柄・設定を引き継ぐ（#import=…）。この端末にまだ何も無いときだけ
+(() => {
+  const m = location.hash.match(/^#import=([A-Za-z0-9_-]+)(?:&h=(.*))?$/); if (!m) return;
+  try {
+    const o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")))));
+    for (const k of ["t16watch", "t16th", "t16off", "t16lines", "t16sf", "t16iv", "t16push", "t16lang"]) if (typeof o[k] === "string" && localStorage.getItem(k) === null) localStorage.setItem(k, o[k]);
+  } catch (e) { console.warn("import", e); }
+  history.replaceState(null, "", location.pathname + location.search + (m[2] ? "#" + decodeURIComponent(m[2]) : "")); location.reload();
+})();
 window.T16GetItems = () => { if (S.loaded || S.items.length) return S.items; try { return JSON.parse(localStorage.getItem("t16watch") || "null") || []; } catch (e) { return []; } };
 window.T16SetItems = items => {
   try { localStorage.setItem("t16watch", JSON.stringify(items)); } catch (e) {}
@@ -1890,7 +1899,7 @@ document.addEventListener("focusin", ev => { if (ev.target.id === "q" && S.qv) {
 render();
 setInterval(() => { fetch("data/index.json", { cache: "no-cache" }).then(r => r.json()).then(ix => { if (ix.u !== S.ixu) { S.cd = {}; applyIndex(ix); } }).catch(() => {}); }, 10 * 60e3);
 // リポジトリ名はサイトのURLから決める（github.io/<リポジトリ名>/）。名前を変えても動くように
-const GH = (() => { const m = location.hostname.match(/^([^.]+)\.github\.io$/), r = location.pathname.split("/")[1]; return m && r ? `${m[1]}/${r}` : "goldbar012345-arch/sterling-indicators"; })();
+const GH = (() => { const m = location.hostname.match(/^([^.]+)\.github\.io$/), r = location.pathname.split("/")[1]; return m ? `${m[1]}/${r || location.hostname}` : "sterling-indicators/sterling-indicators.github.io"; })();
 async function pollLive() {
   if (document.hidden) return;
   try {
