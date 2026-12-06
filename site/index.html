@@ -1835,7 +1835,7 @@ function qbox(no, cls) {
 }
 function paint() {
   const hasName = !!(prof && prof.name);
-  bar.innerHTML = user ? (hasName ? `<span class="bme"><span>名前：</span><b>${esc(prof.name)}</b>${tag(user.uid)}<button type="button" class="bren">変更</button></span>` : `<span></span>`) + `<button type="button" class="bout">ログアウト</button><div class="buid note">自分のID：<code>${esc(user.uid)}</code> <button type="button" class="bcopy">コピー</button>${admin ? `<b class="badm">運営者</b>` : ""}</div>`
+  bar.innerHTML = user ? (hasName ? `<span class="bme"><span>名前：</span><b>${esc(prof.name)}</b>${tag(user.uid)}<button type="button" class="bren">変更</button></span>` : `<span></span>`) + `<button type="button" class="bout">ログアウト</button>`
     : `<span class="note">書き込むにはGoogleでログインしてください。</span><button type="button" class="bin">Googleでログイン</button>`;
   nform.hidden = !user || prof === null || (hasName && !editName);
   form.hidden = !user || !hasName || editName;
