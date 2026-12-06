@@ -12,7 +12,7 @@ MAXN = 30
 OUT = os.path.join(ROOT, "site", "news")
 API = "https://api.edinet-fsa.go.jp/api/v2/documents.json"
 CODELIST = "https://disclosure2dl.edinet-fsa.go.jp/searchdocument/codelist/Edinetcode.zip"
-UA = {"User-Agent": "sterling_indicators (GitHub Actions)"}
+UA = {"User-Agent": "sterling-indicators (GitHub Actions)"}
 
 
 def get(url, tries=4):
