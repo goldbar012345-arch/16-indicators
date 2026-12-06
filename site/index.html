@@ -1458,10 +1458,10 @@ async function loadCD(code) {
 function dec(a) {
   if (!a || Array.isArray(a)) return a || [];
   if (a._rows) return a._rows;
-  const out = [], t = a.t, p = a.p, v = a.v, vs = a.vs || 1; let tt = 0, pc = 0;
+  const out = [], t = a.t, p = a.p, v = a.v, vs = a.vs || 1, k = a.k || 10; let tt = 0, pc = 0;
   for (let i = 0; i < t.length; i++) {
     tt += t[i]; const c = pc + p[i * 4], o = pc + p[i * 4 + 1], h = Math.max(o, c) + p[i * 4 + 2], l = Math.min(o, c) - p[i * 4 + 3];
-    out.push([tt * 60, o / 10, h / 10, l / 10, c / 10, v[i] * vs]); pc = c;
+    out.push([tt * 60, o / k, h / k, l / k, c / k, v[i] * vs]); pc = c;
   }
   return (a._rows = out);
 }
@@ -2033,6 +2033,10 @@ function applyIndex(ix) {
   const KEY = "t16lang";
   let lang = "ja"; try { lang = localStorage.getItem(KEY) || "ja"; } catch (e) {}
   const EXACT = { "買": "Buy", "売": "Sell", "中": "Neutral", "上": "above", "下": "below", "日足": "Daily", "週足": "Weekly", "月足": "Monthly", "削除": "Delete", "追加": "Add", "外す": "Remove", "やめる": "Cancel", "なし": "none", "東": "TSE" };
+  Object.assign(EXACT, {
+    "Sterling Indicators は、テクニカル指標で売買シグナルを表示する無料のアプリです。Googleでログインすると、掲示板への書き込み、登録銘柄と設定の同期、通知が使えます。": "Sterling Indicators is a free app that shows buy and sell signals from technical indicators. Sign in with Google to post on the boards, sync your watchlist and settings, and get notifications.",
+    "プライバシーポリシー": "Privacy Policy",
+  });
   const RX = [
     [/（(\d+)日中(\d+)日上昇）/g, " ($2 of $1 days up)"], [/（(\d+)日前比）/g, " (vs $1 days ago)"],
     [/注 : (.+?)\(([0-9A-Z]{4})\)を追加しました。/g, "Note: Added $1 ($2)."],
@@ -2264,6 +2268,8 @@ function applyIndex(ix) {
     for (const n of ns) {
       const v = n.nodeValue; if (!JP.test(v)) continue;
       const pe = n.parentElement;
+      const nmEl = pe.closest(".nm,.dh .dn");
+      if (nmEl) { const k = nmEl.textContent.trim(), e = JP2EN[k]; if (e) nmEl.textContent = e; continue; }
       if (pe.closest(".nm") || pe.matches(".dh h2,.sg,.del span")) {
         const k = v.trim(), e = JP2EN[k];
         if (e) n.nodeValue = v.replace(k, e);

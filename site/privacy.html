@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>プライバシーポリシー / Privacy Policy - Sterling Indicators</title>
+<title>プライバシーポリシー - Sterling Indicators</title>
 <meta name="robots" content="index,follow">
 <style>
 :root{color-scheme:dark}
@@ -16,7 +16,8 @@ p,li{color:#cfd5e2}
 ul{padding-left:1.3em}
 a{color:#7fd8c6}
 .mute{color:#9ba6bf;font-size:13px}
-.lang{display:flex;gap:10px;margin:10px 0 0}
+.lang{display:flex;gap:10px;margin:0 0 16px}.lang a.on{background:#26304d;color:#fff}
+h1+.mute{margin-top:0}
 .lang a{display:inline-block;padding:4px 12px;border:1px solid #26304d;border-radius:999px;text-decoration:none;font-size:13px}
 .back{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:10px;background:#fff;color:#0a0c0f;text-decoration:none;font-weight:600;margin-bottom:18px}
 </style>
@@ -24,11 +25,11 @@ a{color:#7fd8c6}
 <body>
 <main>
 <a class="back" href="./">← Sterling Indicators</a>
-<h1>プライバシーポリシー</h1>
-<p class="mute">Sterling Indicators（以下「本アプリ」）／制定日：2026年12月6日</p>
-<div class="lang"><a href="#ja">日本語</a><a href="#en">English</a></div>
+<div class="lang"><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></div>
 
 <section id="ja">
+<h1>プライバシーポリシー</h1>
+<p class="mute">Sterling Indicators（以下「本アプリ」）／制定日：2026年12月6日</p>
 <h2>1. はじめに</h2>
 <p>本アプリは、株価のテクニカル指標を表示する無料のウェブアプリです。本ポリシーでは、本アプリが取り扱う情報と、その使い方を説明します。</p>
 
@@ -87,7 +88,7 @@ a{color:#7fd8c6}
 </section>
 
 <section id="en" lang="en">
-<h2 style="margin-top:50px">Privacy Policy (English)</h2>
+<h1>Privacy Policy</h1>
 <p class="mute">Sterling Indicators ("the App") / Effective: December 6, 2026</p>
 
 <h3>1. About</h3>
@@ -147,5 +148,17 @@ a{color:#7fd8c6}
 <p>We may update this policy as needed. Any changes will be posted on this page.</p>
 </section>
 </main>
+<script>
+// アプリで選んだ言語（?lang= があればそちら）だけを表示する
+(() => {
+  let l = new URLSearchParams(location.search).get("lang");
+  if (l !== "ja" && l !== "en") { try { l = localStorage.getItem("t16lang"); } catch (e) {} }
+  if (l !== "en") l = "ja";
+  document.getElementById(l === "en" ? "ja" : "en").hidden = true;
+  document.documentElement.lang = l;
+  document.title = (l === "en" ? "Privacy Policy" : "プライバシーポリシー") + " - Sterling Indicators";
+  for (const a of document.querySelectorAll(".lang a")) a.classList.toggle("on", a.dataset.l === l);
+})();
+</script>
 </body>
 </html>
