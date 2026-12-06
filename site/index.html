@@ -335,7 +335,7 @@ body{background:transparent}
 .top h1{position:relative;padding:.08em 0 .22em;margin-bottom:-.3em}
 .top h1{animation:t16shine 7s ease-in-out infinite}@keyframes t16shine{0%,70%{background-position:120% 0,0 0}100%{background-position:-20% 0,0 0}}@media (prefers-reduced-motion:reduce){.top h1{animation:none}}
 /* t の横棒だけ太く見せる：横棒の高さ（--tb）に銀色の帯を重ねる */
-.top h1 .gt{position:relative;--tb:.5em}.top h1 .gt::after{content:"";position:absolute;left:.02em;right:.04em;top:var(--tb);height:.07em;border-radius:.02em;background:linear-gradient(180deg,#ffffff,#dfe4ea);pointer-events:none}
+.top h1 .gt{position:relative;--tb:.5em}.top h1 .gt::after{content:"";position:absolute;left:.02em;right:.12em;top:var(--tb);height:.07em;border-radius:.02em;background:linear-gradient(180deg,#ffffff,#dfe4ea);pointer-events:none}
 /* i の点だけ金色：点と縦棒のすき間（--cut）より上を金、下を銀にする */
 .top h1 .gi{--cut:.3em;background:linear-gradient(180deg,#fff6d0 0%,#f3cf6a 35%,#c8952f 70%,#f7dc84 100%) 0 0/100% var(--cut) no-repeat,linear-gradient(180deg,#ffffff 0%,#eef1f4 30%,#d3d9df 52%,#5d6670 56%,#9aa3ad 64%,#e9edf1 82%,#ffffff 90%,#b8c0c9 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 
@@ -1830,7 +1830,7 @@ function tBars() {
     const x = document.createElement("span"); x.style.cssText = "display:inline-block;width:0;height:1ex;vertical-align:baseline"; g.appendChild(x);
     const top = g.getBoundingClientRect().top, base = m.getBoundingClientRect().bottom, ex = x.getBoundingClientRect().height, em = parseFloat(getComputedStyle(g).fontSize) || 16;
     m.remove(); x.remove();
-    if (ex > 0) g.style.setProperty("--tb", (base - ex - top - em * .035).toFixed(1) + "px");
+    if (ex > 0) g.style.setProperty("--tb", (base - ex - top + em * .01).toFixed(1) + "px");
   }
 }
 tBars(); if (document.fonts) document.fonts.ready.then(tBars); addEventListener("resize", tBars);
