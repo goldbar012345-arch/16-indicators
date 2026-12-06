@@ -1104,7 +1104,11 @@ function paneSync(i, smooth) {
   S.pane = i;
   document.querySelectorAll(".ptabs button").forEach(b => b.classList.toggle("on", +b.dataset.pane === i));
   const ob = document.querySelector(".ptabs button.on"), tb = ob && ob.parentElement; if (ob && (ob.offsetLeft < tb.scrollLeft || ob.offsetLeft + ob.offsetWidth > tb.scrollLeft + tb.clientWidth)) tb.scrollLeft = ob.offsetLeft - 16;
-  if (smooth !== null) w.scrollTo({ left: i * w.clientWidth, behavior: smooth ? "smooth" : "auto" });
+  if (smooth !== null) {
+    const to = i * w.clientWidth; cancelAnimationFrame(w._raf);
+    if (!smooth) w.scrollLeft = to;
+    else { const from = w.scrollLeft, t0 = performance.now(); const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - Math.pow(1 - k, 3); w.scrollLeft = from + (to - from) * e; if (k < 1) w._raf = requestAnimationFrame(step); else w.scrollLeft = to; }; w._raf = requestAnimationFrame(step); }
+  }
   paneFit();
 }
 function paneBind() {
@@ -1115,7 +1119,7 @@ function paneBind() {
   w.addEventListener("touchstart", e => {
     const tg = e.target; mode = "";
     if (e.touches.length !== 1 || tg.closest(".fig,.ftw,.ptabs,input,textarea,select,.rows")) { mode = "skip"; return; }
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); base = (S.pane || 0) * w.clientWidth;
+    cancelAnimationFrame(w._raf); sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); base = (S.pane || 0) * w.clientWidth;
   }, { passive: true });
   w.addEventListener("touchmove", e => {
     if (mode === "skip" || mode === "v") return;
@@ -1126,7 +1130,7 @@ function paneBind() {
     w.scrollLeft = x;
   }, { passive: true });
   const end = e => {
-    if (mode !== "h") { mode = ""; return; }
+    if (mode !== "h") { mode = ""; if (Math.abs(w.scrollLeft - (S.pane || 0) * w.clientWidth) > 1) paneSync(S.pane || 0, true); return; }
     const dx = (e.changedTouches[0] || {}).clientX - sx, fast = Math.abs(dx) / Math.max(1, Date.now() - st) > 0.5;
     let i = S.pane || 0; if (dx < -w.clientWidth * 0.25 || (fast && dx < -30)) i++; else if (dx > w.clientWidth * 0.25 || (fast && dx > 30)) i--;
     i = Math.max(0, Math.min(w.children.length - 1, i)); mode = "";
@@ -1136,6 +1140,7 @@ function paneBind() {
   if (window.ResizeObserver) { const ro = new ResizeObserver(paneFit); [...w.children].forEach(c => ro.observe(c)); }
 }
 document.addEventListener("click", e => { const b = e.target.closest(".ptabs button"); if (b) paneSync(+b.dataset.pane, true); });
+{ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if ($("#panes")) paneSync(S.pane || 0, false); }, 150); }); }
 
 function detailView(key) {
   const it = S.items.find(i => i.code === key || i.id === key);
@@ -2048,10 +2053,10 @@ function qbox(no, cls) {
   return `<div class="bq ${cls || ""}" data-jump="${no}"><div class="bqh">${admins.has(q.uid) ? "" : `<b>${esc(q.name || "名無し")}</b>`}${tag(q.uid)}<span class="note">${no}</span></div><div class="bqt">${esc(q.text)}</div></div>`;
 }
 function paint() {
-  const hasName = !!(prof && prof.name);
-  bar.innerHTML = user ? (hasName ? `<span class="bme"><span>名前：</span><b>${esc(prof.name)}</b>${tag(user.uid)}<button type="button" class="bren">変更</button></span>` : `<span></span>`) + `<button type="button" class="bout">ログアウト</button>`
+  const hasName = !!(prof && prof.name) || admin;
+  bar.innerHTML = user ? (admin ? `<span class="bme">${tag(user.uid)}</span>` : hasName ? `<span class="bme"><span>名前：</span><b>${esc(prof.name)}</b>${tag(user.uid)}<button type="button" class="bren">変更</button></span>` : `<span></span>`) + `<button type="button" class="bout">ログアウト</button>`
     : `<span class="note">書き込むにはGoogleでログインしてください。</span><button type="button" class="bin">Googleでログイン</button>`;
-  nform.hidden = !user || prof === null || (hasName && !editName);
+  nform.hidden = !user || admin || prof === null || (hasName && !editName);
   form.hidden = !user || !hasName || editName;
   errEl.textContent = err;
   const rp = reply && findNo(reply);
@@ -2158,7 +2163,7 @@ form.addEventListener("submit", async e => {
       const bref = fs.doc(D, "boards", code), b = await tx.get(bref);
       const n = (b.exists() ? b.data().n : 0) + 1;
       tx.set(bref, { n });
-      const d = { uid: user.uid, name: prof.name, text: t.slice(0, 500), ts: fs.serverTimestamp(), no: n };
+      const d = { uid: user.uid, name: admin ? "運営" : prof.name, text: t.slice(0, 500), ts: fs.serverTimestamp(), no: n };
       if (q && q < n) d.q = q;
       if (r && r < n) d.r = r;
       tx.set(fs.doc(D, "boards", code, "posts", String(n)), d);
