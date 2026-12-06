@@ -324,6 +324,36 @@ body{background:transparent}
 .bh i{background:#28304d}
 .top{border-bottom-color:rgba(220,228,245,.85)}
 .top h1{position:relative}
+
+/* スクリーニング・検証 */
+.scrb{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);text-decoration:none;font-weight:700;font-size:13px}
+.scr-h{margin:14px 0 8px;font-size:20px}
+.scr-f{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scr-f label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+.scr-f select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;padding:0 8px}
+.scr-sh{margin:14px 0 6px;font-size:13px;color:var(--mute)}
+.scr-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;cursor:pointer}
+.chip.on{background:#3ecfb2;border-color:#3ecfb2;color:#0b1715;font-weight:700}.chip.on.b{background:var(--up);border-color:var(--up);color:#fff}.chip.on.s{background:var(--dn);border-color:var(--dn);color:#06160a}
+.chip.clr{color:var(--mute)}
+#scrres{margin-top:14px}
+.scr-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.scr-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);text-align:left;cursor:pointer}
+.scr-r:first-child{border-top:0}
+.scr-n,.scr-p{display:flex;flex-direction:column;min-width:0}.scr-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scr-n small,.scr-c{font-size:12px;color:var(--mute)}
+.scr-p{align-items:flex-end}.scr-p small{font-size:12px}
+.scr-l{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}.scr-l i{height:7px;border-radius:2px;background:var(--nt)}.scr-l i.b{background:var(--up)}.scr-l i.s{background:var(--dn)}
+.scr-c{grid-column:1/-1}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.btgo{min-height:42px;padding:0 20px;border:0;border-radius:10px;background:#3ecfb2;color:#0b1715;font-weight:700;font-size:15px;cursor:pointer}
+.bt{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:6px 0}
+.bt>div{display:grid;grid-template-columns:minmax(0,1fr) 3.2em 4.6em 4.6em;gap:6px;padding:8px 12px;border-top:1px solid var(--line);font-size:13px;align-items:center}
+.bt>div:first-child{border-top:0}
+.bt .bth{font-size:11px;color:var(--mute)}
+.bt>div>span:not(:first-child){text-align:right}
+.bt b{display:block;font-size:14px}.bt small{display:block;font-size:11px}
+.bt .sig{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--nt)}.bt .sig.b{background:var(--up)}.bt .sig.s{background:var(--dn);color:#06160a}
+.btd summary{cursor:pointer;font-size:14px;color:var(--acc);margin:8px 0}
 </style>
 <script>
 /* tech16 計算エンジン（Python版 tech16.py の移植） */
@@ -649,9 +679,9 @@ const T16 = (() => {
     return { res: lv.filter(v => v[1] > c).sort((p, q) => p[1] - q[1]).slice(0, 5), sup: lv.filter(v => v[1] <= c).sort((p, q) => q[1] - p[1]).slice(0, 5) };
   }
   // 組み合わせシグナル：定番の2つがそろったときだけ強いシグナルとして出す（設定でオフにした指標も裏では計算して使う）
-  function combos(x, all, bars) {
-    const g = i => all[i][1], T = x.C.length - 1, C = x.C;
-    const V = bars.map(b => b.v || 0), prev = V.slice(Math.max(0, T - 20), T), va = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : 0;
+  function combos(x, all) {
+    const g = i => all[i][1], T = x.T, C = x.C;
+    const V = x.V, prev = V.slice(Math.max(0, T - 20), T), va = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : 0;
     const vr = va > 0 ? V[T] / va : NaN, up = C[T] > C[T - 1], dn = C[T] < C[T - 1], rsi = x.rsi[T];
     const both = (a, b, ok, ng) => g(a) === "買" && g(b) === "買" ? ["買", ok] : g(a) === "売" && g(b) === "売" ? ["売", ng] : ["中", `${NAMES[a]}：${g(a)}・${NAMES[b]}：${g(b)}（そろっていない）`];
     const out = [];
@@ -663,14 +693,48 @@ const T16 = (() => {
     out.push(["MACD＋RSI", ...(g(11) === "買" && rsi >= 50 && rsi < TH.rsiS ? ["買", `MACDが買いで、RSI ${rsi.toFixed(1)}（50以上で過熱前）`] : g(11) === "売" && rsi <= 50 && rsi > TH.rsiB ? ["売", `MACDが売りで、RSI ${rsi.toFixed(1)}（50以下で売られすぎ前）`] : ["中", `MACD：${g(11)}・RSI ${rsi.toFixed(1)}（条件がそろっていない）`])]);
     return out;
   }
+  // シグナルの検証：全期間を1回計算し、過去の各日の判定を再現。シグナルが点いた翌日の始値で入り、N日後の終値で手じまいした成績
+  function backtest(bars, days = 750, hs = [5, 20]) {
+    const n = bars.length; if (n < 200) return null;
+    const x = compute(bars), H = x.H, L = x.L, C = x.C, start = Math.max(130, n - days), hist = {};
+    const put = (k, T, v) => { (hist[k] = hist[k] || [])[T] = v; };
+    for (let T = start; T < n; T++) {
+      const y = Object.create(x); y.T = T;
+      y.upf = x.upf.filter(i => i <= T - 2); y.dnf = x.dnf.filter(i => i <= T - 2);
+      const w0 = Math.max(0, T - 39); let ih = w0; for (let i = w0; i <= T; i++) if (H[i] >= H[ih]) ih = i;
+      let il = ih; for (let i = ih; i <= T; i++) if (L[i] < L[il]) il = i;
+      y.fib = { ih, il, hi: H[ih], lo: L[il], ret: H[ih] > L[il] ? (C[T] - L[il]) / (H[ih] - L[il]) * 100 : NaN_, lv: { 382: 0, 500: 0, 618: 0 } };
+      let hh = -Infinity, ll = Infinity; for (let i = Math.max(0, T - 250); i < T; i++) { if (H[i] > hh) hh = H[i]; if (L[i] < ll) ll = L[i]; }
+      y.h52 = hh; y.l52 = ll; y.w52 = Math.min(250, T);
+      let all; try { all = judge(y); } catch (e) { continue; }
+      all.forEach((r, i) => put("i" + i, T, r[1]));
+      const ov = overall(all.filter((r, i) => !OFF.has(i)));
+      put("ov", T, ov.sc >= TH.ov ? "買" : ov.sc <= -TH.ov ? "売" : "中");
+      combos(y, all).forEach((r, i) => put("c" + i, T, r[1]));
+    }
+    const out = [];
+    for (const k in hist) for (const dir of ["買", "売"]) {
+      const a = hist[k], st = {};
+      for (const h of hs) st[h] = { n: 0, win: 0, sum: 0 };
+      let cnt = 0;
+      for (let T = start + 1; T < n - 1; T++) {
+        if (a[T] !== dir || a[T - 1] === dir) continue;
+        cnt++;
+        const e = bars[T + 1].o; if (!(e > 0)) continue;
+        for (const h of hs) { if (T + h >= n) continue; let r = C[T + h] / e - 1; if (dir === "売") r = -r; const s = st[h]; s.n++; s.sum += r; if (r > 0) s.win++; }
+      }
+      out.push({ k, dir, cnt, st });
+    }
+    return { from: bars[start].d, to: bars[n - 1].d, hs, res: out };
+  }
   function analyze(bars, ext) {
     const x = compute(bars);
     if (ext && isFinite(ext.h52)) { x.h52 = ext.h52; x.l52 = ext.l52; x.w52 = ext.w52; }
     else { const p = bars.slice(-251, -1); x.h52 = Math.max(...p.map(b => b.h)); x.l52 = Math.min(...p.map(b => b.l)); x.w52 = p.length; }
     const all = judge(x), rows = all.filter((r, i) => !OFF.has(i));
-    return { x, rows, ov: overall(rows), trend: trend(x), lv: levels(x), combo: combos(x, all, bars) };
+    return { x, rows, ov: overall(rows), trend: trend(x), lv: levels(x), combo: combos(x, all) };
   }
-  return { parseRow, checkBars, analyze, compute, judge, overall, trend, levels, isTradingDay, nextTradingDays, fd, fp, NAMES, rules, DEF, setTH, getTH: () => ({ ...TH }), getOff: () => [...OFF], setOff };
+  return { parseRow, checkBars, analyze, backtest, compute, judge, overall, trend, levels, isTradingDay, nextTradingDays, fd, fp, NAMES, rules, DEF, setTH, getTH: () => ({ ...TH }), getOff: () => [...OFF], setOff };
 })();
 
 
@@ -708,6 +772,7 @@ function analyze(code) {
     }
   }
   const p52 = bars.slice(-251, -1), ext = { h52: Math.max(...p52.map(b => b.h)), l52: Math.min(...p52.map(b => b.l)), w52: p52.length };
+  S.full = S.full || {}; S.full[code] = bars;
   bars = bars.slice(-160);
   const nod = new Set((meta && Array.isArray(meta.nodata)) ? meta.nodata : []);
   const holes = [];
@@ -832,20 +897,139 @@ function cardHTML(it) {
     <span>${r.live ? "途中経過 " : ""}${esc((meta && meta.asof) || fd(x.D[T]) + " 終値")}</span></div>${holeWarn(code)}</div>`;
 }
 
+
+/* ===== シグナルの検証 ===== */
+S.bt = {};
+const pctS = v => (v >= 0 ? "+" : "") + (v * 100).toFixed(1) + "%";
+function btCell(st) {
+  if (!st || !st.n) return `<span class="note">−</span>`;
+  const avg = st.sum / st.n;
+  return `<span><b>${Math.round(st.win / st.n * 100)}%</b><small class="${avg > 0 ? "up" : avg < 0 ? "dn" : ""}">${pctS(avg)}</small></span>`;
+}
+function btHTML(code) {
+  const b = S.bt[code];
+  const head = `<h3>シグナルの検証</h3>`;
+  if (!b) return head + `<p class="note">過去3年で、各シグナルが点いた翌日の始値で買い（売りシグナルは空売り）、5日後・20日後の終値で手じまいした成績を計算します。</p><button type="button" class="btgo" data-bt="${esc(code)}">検証する</button>`;
+  if (b === "run") return head + `<p class="note">計算中…</p>`;
+  if (b.err) return head + `<p class="note">${esc(b.err)}</p>`;
+  const by = {}; b.res.forEach(r => { by[r.k + r.dir] = r; });
+  const combos = (S.res[code] && S.res[code].combo || []).map(r => r[0]);
+  const row = (k, name) => ["買", "売"].map(dir => { const r = by[k + dir]; if (!r || !r.cnt) return "";
+    return `<div><span>${esc(name)}<i class="sig ${cls(dir)}">${dir}</i></span><span>${r.cnt}回</span>${b.hs.map(h => btCell(r.st[h])).join("")}</div>`; }).join("");
+  const hdr = `<div class="bth"><span>シグナル</span><span>回数</span>${b.hs.map(h => `<span>${h}日後</span>`).join("")}</div>`;
+  const main = row("ov", "総合（優勢）") + combos.map((n, i) => row("c" + i, n)).join("");
+  const ind = T16.NAMES.map((n, i) => row("i" + i, n)).join("");
+  return head + `<p class="note">${b.from}〜${b.to}　上の数字は勝率、下は1回あたりの平均リターン（手数料なし）</p>
+  <div class="bt">${hdr}${main || `<div><span class="note">シグナルが出た回数が0回でした</span></div>`}</div>
+  <details class="btd"><summary>指標ごとの成績</summary><div class="bt">${hdr}${ind}</div></details>
+  <p class="note">過去の成績で、これからの結果を保証するものではありません。</p>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-bt]"); if (!b) return;
+  const code = b.dataset.bt, box = () => document.getElementById("btbox");
+  S.bt[code] = "run"; if (box()) box().innerHTML = btHTML(code);
+  setTimeout(() => {
+    try { const r = S.full && S.full[code] && T16.backtest(S.full[code]); S.bt[code] = r || { err: "データが足りないため検証できません（200日分以上必要）" }; }
+    catch (x) { S.bt[code] = { err: "検証できませんでした（" + x.message + "）" }; }
+    if (box()) box().innerHTML = btHTML(code);
+  }, 30);
+});
+
+/* ===== スクリーニング ===== */
+S.sf = (() => { try { return JSON.parse(localStorage.getItem("t16sf") || "null") || {}; } catch (e) { return {}; } })();
+const SF_DEF = { buy: 0, sell: 0, ov: "", mkt: "", sort: "cap", c: {}, f: {} };
+const SF_FLAGS = [["vol", "出来高急増（上げ）", 17, "s"], ["h52", "52週高値更新", 18, "b"], ["l52", "52週安値更新", 18, "s"], ["obv", "OBVが買い", 15, "b"]];
+const SF_COMBO = ["移動平均線＋MACD", "ボリンジャー＋RSI", "一目均衡表＋MACD", "移動平均線＋出来高", "MACD＋RSI"];
+async function loadScreen() {
+  if (S.scr !== undefined) return; S.scr = "loading";
+  try { const r = await fetch("data/screen.json", { cache: "no-cache" }); S.scr = r.ok ? await r.json() : null; } catch (e) { S.scr = null; }
+  if (location.hash === "#screen") render();
+}
+function sfGet() { return { ...SF_DEF, ...S.sf, c: { ...(S.sf.c || {}) }, f: { ...(S.sf.f || {}) } }; }
+function sfSave(o) { S.sf = o; try { localStorage.setItem("t16sf", JSON.stringify(o)); } catch (e) {} }
+function screenRows() {
+  const sc = S.scr; if (!sc || !sc.d) return [];
+  const f = sfGet(), off = new Set(T16.getOff()), ovT = T16.getTH().ov, out = [];
+  for (const code in sc.d) {
+    const [sg, cb, px, chg, vr] = sc.d[code];
+    let b = 0, s = 0; for (let i = 0; i < sg.length; i++) if (!off.has(i)) { if (sg[i] === "b") b++; else if (sg[i] === "s") s++; }
+    if (b < f.buy || s < f.sell) continue;
+    if (f.ov === "b" && b - s < ovT) continue;
+    if (f.ov === "s" && s - b < ovT) continue;
+    let ok = true;
+    for (const k in f.c) if (f.c[k] && cb[+k] !== f.c[k]) { ok = false; break; }
+    if (!ok) continue;
+    for (const [k, , i, want] of SF_FLAGS) if (f.f[k]) { if (k === "vol" ? !(sg[i] === "b") : sg[i] !== want) { ok = false; break; } }
+    if (!ok) continue;
+    const x = S.lmap && S.lmap.get(code); const mk = x ? x[2] : "";
+    if (f.mkt && mk !== f.mkt) continue;
+    out.push({ code, name: x ? x[1] : code, mk, sg, b, s, px, chg, vr, cap: sizeOf(code) });
+  }
+  const key = { cap: r => r.cap, buy: r => r.b - r.s, sell: r => r.s - r.b, chg: r => r.chg, vol: r => r.vr }[f.sort] || (r => r.cap);
+  return out.sort((p, q) => key(q) - key(p));
+}
+function screenResults() {
+  if (S.scr === undefined || S.scr === "loading") { loadScreen(); return `<p class="note">読み込み中…</p>`; }
+  if (!S.scr) return `<p class="note">スクリーニング用のデータがまだありません（平日16時過ぎの更新後に作られます）。</p>`;
+  const rows = screenRows(), off = new Set(T16.getOff()), have = new Set(S.items.map(i => i.code));
+  const list = rows.slice(0, 100).map(r => `<button type="button" class="scr-r" data-open="${esc(r.code)}">
+    <span class="scr-n"><b>${esc(r.name)}</b><small>${esc(r.code)} ${r.mk === "T" ? "TPM" : "東" + esc(r.mk)}${have.has(r.code) ? "・登録済み" : ""}</small></span>
+    <span class="scr-p"><b>${fp(r.px)}</b><small class="${r.chg > 0 ? "up" : r.chg < 0 ? "dn" : ""}">${r.chg > 0 ? "+" : ""}${r.chg.toFixed(2)}%</small></span>
+    <span class="scr-l">${[...r.sg].map((c, i) => off.has(i) ? "" : `<i class="${c}"></i>`).join("")}</span>
+    <span class="scr-c">買${r.b}・売${r.s}${r.vr >= 1.5 ? `・出来高${r.vr.toFixed(1)}倍` : ""}</span></button>`).join("");
+  return `<p class="note">${S.scr.asof ? S.scr.asof.slice(5).replace("-", "/") + " 終値で判定・" : ""}${rows.length.toLocaleString()}銘柄が該当${rows.length > 100 ? "（上位100件を表示）" : ""}</p><div class="scr-list">${list || `<p class="note" style="padding:14px">条件に合う銘柄はありません</p>`}</div>`;
+}
+function screenView() {
+  const f = sfGet(), N = T16.NAMES.length - T16.getOff().length;
+  const opt = (v, cur, l) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${l}</option>`;
+  const nums = cur => Array.from({ length: N + 1 }, (_, i) => opt(i, cur, i ? `${i}個以上` : "指定なし")).join("");
+  return `<a class="back" href="#">← 一覧へ</a><h2 class="scr-h">スクリーニング</h2>
+  <div class="scr-f">
+    <label><span>買いランプ</span><select data-sf="buy">${nums(f.buy)}</select></label>
+    <label><span>売りランプ</span><select data-sf="sell">${nums(f.sell)}</select></label>
+    <label><span>総合</span><select data-sf="ov">${opt("", f.ov, "指定なし")}${opt("b", f.ov, "買いシグナル優勢")}${opt("s", f.ov, "売りシグナル優勢")}</select></label>
+    <label><span>市場</span><select data-sf="mkt">${opt("", f.mkt, "すべて")}${opt("P", f.mkt, "プライム")}${opt("S", f.mkt, "スタンダード")}${opt("G", f.mkt, "グロース")}</select></label>
+    <label><span>並び順</span><select data-sf="sort">${opt("cap", f.sort, "時価総額")}${opt("buy", f.sort, "買いが多い順")}${opt("sell", f.sort, "売りが多い順")}${opt("chg", f.sort, "上昇率")}${opt("vol", f.sort, "出来高倍率")}</select></label>
+  </div>
+  <h4 class="scr-sh">組み合わせシグナル</h4>
+  <div class="scr-chips">${SF_COMBO.map((n, i) => `<button type="button" data-sfc="${i}" class="chip${f.c[i] ? " on " + f.c[i] : ""}">${n}${f.c[i] === "b" ? "：買" : f.c[i] === "s" ? "：売" : ""}</button>`).join("")}</div>
+  <h4 class="scr-sh">その他の条件</h4>
+  <div class="scr-chips">${SF_FLAGS.map(([k, l]) => `<button type="button" data-sff="${k}" class="chip${f.f[k] ? " on" : ""}">${l}</button>`).join("")}
+  <button type="button" data-sfreset class="chip clr">条件をリセット</button></div>
+  <div id="scrres">${screenResults()}</div>`;
+}
+const scrPaint = () => { const v = document.getElementById("view"); if (location.hash === "#screen" && v) v.innerHTML = screenView(); };
+document.addEventListener("change", e => { const el = e.target.closest && e.target.closest("[data-sf]"); if (!el) return; const f = sfGet(); const k = el.dataset.sf; f[k] = ["buy", "sell"].includes(k) ? +el.value : el.value; sfSave(f); scrPaint(); });
+document.addEventListener("click", async e => {
+  const c = e.target.closest("[data-sfc]"), fl = e.target.closest("[data-sff]"), rs = e.target.closest("[data-sfreset]"), op = e.target.closest("[data-open]");
+  if (c) { const f = sfGet(), i = c.dataset.sfc; f.c[i] = !f.c[i] ? "b" : f.c[i] === "b" ? "s" : ""; sfSave(f); scrPaint(); }
+  else if (fl) { const f = sfGet(), k = fl.dataset.sff; f.f[k] = !f.f[k]; sfSave(f); scrPaint(); }
+  else if (rs) { sfSave({}); scrPaint(); }
+  else if (op) {
+    const code = op.dataset.open;
+    if (!S.items.some(i => i.code === code)) {
+      const x = S.lmap && S.lmap.get(code);
+      const items = [...S.items, { id: "i" + Date.now().toString(36), q: code, code, name: x ? x[1] : code, added: new Date().toISOString() }];
+      if (!(await saveItems(items))) return;
+    }
+    location.hash = "#s" + code;
+  }
+});
+
 function listView() {
   const items = [...S.items];
   if (S.sort === "score") items.sort((a, b) => ((S.res[b.code] || {}).ov?.sc ?? -99) - ((S.res[a.code] || {}).ov?.sc ?? -99));
   const form = `<form class="add" id="addf"><span class="qw"><input id="q" placeholder="銘柄名 or 銘柄コード" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button type="button" id="qx" class="qx" aria-label="入力を消す" hidden>×</button></span><button>追加</button></form>`;
   const formW = `<div class="addw">${form}<div class="sug" id="sug">${sugHTML()}</div></div>`;
   if (!S.loaded) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>読み込み中…</h2></div>`;
-  if (!items.length) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>まず銘柄を追加しよう</h2>
+  if (!items.length) return formW + `<div class="bar"><a class="scrb" href="#screen">スクリーニング</a><span></span></div><div class="msg" id="msg"></div><div class="empty"><h2>まず銘柄を追加しよう</h2>
     <div>登録した銘柄ごとに、19のテクニカル指標を「買い・売り・中立」で判定して、ランプで並べるで。</div>
     <div class="demo" aria-hidden="true">${"bnbnbnnbnsnbnnsbbnb".split("").map(k => `<i style="background:var(${k === "b" ? "--up" : k === "s" ? "--dn" : "--nt"})"></i>`).join("")}</div>
     <div class="note">↑ ランプの見本（左から 移動平均線 … 52週高値・安値）</div>
     <ol><li>上の欄に「8058」や「三菱商事」と入れて追加</li><li>株価は平日の取引時間中と引け後に自動で更新されます</li><li>カードをタップすると、チャートや判定の中身が見られる</li></ol>
     <div class="legend"><span class="b">買い</span><span class="s">売り</span><span>中立</span></div></div>` + foot();
   const ref = `<div class="ref">${updArea("all", "更新", "16指標アプリを更新して")}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}<div class="msg" id="msg"></div>`;
-  return ref + formW + `<div class="bar"><span></span><div class="seg">${[["add", "登録順"], ["score", "スコア順"], ["sector", "業種別"]].map(([k, l]) => `<button data-sort="${k}"${S.sort === k ? ' class="on" aria-pressed="true"' : ""}>${l}</button>`).join("")}</div></div>`
+  return ref + formW + `<div class="bar"><a class="scrb" href="#screen">スクリーニング</a><div class="seg">${[["add", "登録順"], ["score", "スコア順"], ["sector", "業種別"]].map(([k, l]) => `<button data-sort="${k}"${S.sort === k ? ' class="on" aria-pressed="true"' : ""}>${l}</button>`).join("")}</div></div>`
     + `<div class="rows"><div class="lh"><span>銘柄名</span><span>現在値</span><span>前日比</span></div>` + bodyRows(items) + `</div>` + `<div class="legend"><span class="b">買い</span><span class="s">売り</span><span>中立</span></div>` + foot();
 }
 const foot = () => "";
@@ -993,6 +1177,7 @@ function detailView(key) {
   <h3>一目均衡表　これからの雲</h3>
   <div class="kv"><div><span>${fd(f0[0])}</span><span>${cloud(f0)}</span></div><div><span>${fd(f1[0])}</span><span>${cloud(f1)}</span></div>
   <div><span>雲のねじれ</span><span>${x.twist.map(fd).join("、") || "なし"}</span></div></div>
+  <div id="btbox">${btHTML(code)}</div>
   </section><section class="pane">${fundHTML(code, c)}${newsHTML(code)}</section>
   <section class="pane"><div id="boardslot" data-code="${esc(code)}"></div></section></div>
   ${delBox}${foot()}`;
@@ -1039,7 +1224,7 @@ function rulesBox() {
   <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>初期値に戻す</button></div></div>`;
 }
 function applyTH(o, use) {
-  T16.setTH(o); if (use) T16.setOff(use);
+  T16.setTH(o); if (use) T16.setOff(use); S.bt = {};
   for (const c of Object.keys(S.res)) analyze(c);
   render(); drawRules();
 }
@@ -1377,7 +1562,8 @@ function render() {
   if (bd && bd.contains(document.activeElement) && v.contains(bd) && S.lastH === h) { paintLed(); return; }
   if (bd && v.contains(bd)) v.after(bd);
   S.lastH = h;
-  if (h.startsWith("s") && h.length > 1) { if (S.paneCode !== h) { S.pane = 0; S.paneCode = h; } v.innerHTML = detailView(h.slice(1)); paneBind(); drawCharts(h.slice(1)); }
+  if (h === "screen") { v.innerHTML = screenView(); }
+  else if (h.startsWith("s") && h.length > 1) { if (S.paneCode !== h) { S.pane = 0; S.paneCode = h; } v.innerHTML = detailView(h.slice(1)); paneBind(); drawCharts(h.slice(1)); }
   else { v.innerHTML = listView(); if ($("#q")) { $("#q").value = qv; if ($("#qx")) $("#qx").hidden = !qv; if (focusQ) $("#q").focus(); } }
   if (bd) { const sl = $("#boardslot"); if (sl) { sl.appendChild(bd); bd.hidden = false; window.T16Board && window.T16Board(sl.dataset.code); } else bd.hidden = true; }
   paintLed();
@@ -1637,7 +1823,7 @@ function applyIndex(ix) {
     ["リストから外す", "Remove from list"],
     ["一目均衡表　これからの雲", "Ichimoku: upcoming cloud"],
     ["判定ルールと設定", "Rules and settings"],
-    ["指標ごとの判定", "Indicator judgments"],
+    ["指標ごとの判定", "Indicator judgments"], ["スクリーニング", "Screener"], ["シグナルの検証", "Signal backtest"], ["検証する", "Run backtest"], ["指標ごとの成績", "By indicator"], ["条件をリセット", "Reset filters"], ["組み合わせシグナル", "Combined signals"], ["その他の条件", "Other filters"],
     ["組み合わせシグナル", "Combined signals"], ["定番の2つが同じ向きにそろったときだけ「買」「売」になります。", "Shows Buy/Sell only when both indicators of a classic pair agree."],
     ["移動平均線＋MACD", "MA + MACD"], ["ボリンジャー＋RSI", "Bollinger + RSI"], ["一目均衡表＋MACD", "Ichimoku + MACD"], ["移動平均線＋出来高", "MA + Volume"], ["MACD＋RSI", "MACD + RSI"],
     ["トレンドと期間", "Trend and duration"],

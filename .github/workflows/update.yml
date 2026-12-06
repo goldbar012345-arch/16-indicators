@@ -51,6 +51,8 @@ jobs:
           key: all-${{ github.run_id }}
       - name: 株価を取得してサイトを作る
         run: python3 scripts/build.py
+      - name: スクリーニング用の判定をまとめる
+        run: node scripts/screen.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
