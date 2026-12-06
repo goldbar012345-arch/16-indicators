@@ -9,7 +9,7 @@ jobs:
     steps:
       - run: |
           mkdir out; i=0
-          for u in https://www.nse.or.jp/assets/js/common.js https://www.nse.or.jp/assets/js/function.js https://www.nse.or.jp/assets/js/setting.js; do
+          for u in https://www.nse.or.jp/assets/js/unique/search_list.js; do
             i=$((i+1)); code=$(curl -sSL -A "Mozilla/5.0" -m 60 -o out/$i.html -w "%{http_code} %{url_effective}" "$u" || true); echo "$i $code $u" | tee -a out/index.txt
           done
       - run: |
