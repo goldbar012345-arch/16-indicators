@@ -44,6 +44,9 @@ h1+.mute{margin-top:0}
 <p>次の情報を、Googleのクラウドデータベース（Cloud Firestore）に保存します。</p>
 <ul>
 <li><b>掲示板の書き込み</b>：本文、ニックネーム、投稿日時、利用者ID。<b>書き込みは、ログインしたすべての利用者が閲覧できます。</b>個人情報を書き込まないでください。</li>
+<li><b>プロフィール</b>（名前、自己紹介、アイコン画像）：<b>ログインしたすべての利用者が閲覧できます。</b>アイコン画像は128×128ピクセルに縮小して保存します。ご本人の顔写真など、公開したくない画像は使わないでください。</li>
+<li><b>フォロー</b>：誰が誰をフォローしているか。フォロー数・フォロワー数と、その一覧を表示するために、ログインした利用者が閲覧できます。</li>
+<li><b>👍・👎</b>：各書き込みの数は、ログインしたすべての利用者が閲覧できます。誰が押したかは、ご本人だけが読めます。</li>
 <li><b>ニックネームとブロック一覧</b>：ご本人だけが読み書きできます。</li>
 <li><b>登録銘柄と設定</b>（基準値・期間・使う指標）：ご本人だけが読み書きできます。ほかの端末で同じ一覧を表示するために使います。</li>
 <li><b>通知の受け取り先</b>：通知をオンにした端末のプッシュ通知用の宛先情報、通知する銘柄と条件。ご本人だけが読み書きでき、通知を送るためだけに使います。</li>
@@ -105,6 +108,9 @@ h1+.mute{margin-top:0}
 <p>The following is stored in Google Cloud Firestore:</p>
 <ul>
 <li><b>Message board posts</b>: text, nickname, time, and user ID. <b>Posts can be read by every signed-in user.</b> Please do not post personal information.</li>
+<li><b>Profile</b> (name, bio, icon image): <b>readable by every signed-in user.</b> Icons are resized to 128×128 pixels. Please do not use images you don't want to share, such as photos of yourself.</li>
+<li><b>Follows</b>: who follows whom, readable by signed-in users to show follower/following counts and lists.</li>
+<li><b>👍 / 👎</b>: the counts on each post are readable by every signed-in user. Who pressed them is readable only by that person.</li>
 <li><b>Nickname and block list</b>: readable and writable only by you.</li>
 <li><b>Watchlist and settings</b> (thresholds, periods, indicators in use): readable and writable only by you, used to show the same list on your other devices.</li>
 <li><b>Notification data</b>: the push subscription of each device where you turned on notifications, plus the stocks and conditions to notify. Readable and writable only by you, and used only to send notifications.</li>
