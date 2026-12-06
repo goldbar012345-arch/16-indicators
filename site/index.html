@@ -61,7 +61,9 @@ html[lang=en] .rt{margin-left:.35em}
 .bno{font-size:12px;color:var(--mute,#9a9fa6);font-variant-numeric:tabular-nums}
 .bq{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
 .bqh{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:2px}.bqt{font-size:13px;line-height:1.5;color:#cfd3d8;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;word-break:break-word}
-.bfoot{margin-top:6px;display:flex;justify-content:flex-end}.bfoot button{min-height:0;padding:3px 12px;font-size:12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.bfoot{margin-top:6px;display:flex;gap:6px;align-items:center}.bsp{flex:1}.brl{display:inline-block;color:#3ecfb2;font-size:13px;cursor:pointer;margin-bottom:2px;text-decoration:none}
+.brw{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 10px;border-radius:10px;background:rgba(62,207,178,.1);font-size:13px}.brw button{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;line-height:1;padding:0;min-height:0}
+.brs2{margin-top:8px;border-left:2px solid rgba(62,207,178,.5);padding-left:10px;display:flex;flex-direction:column;gap:8px}.bri{cursor:pointer}.bfoot .bshow{color:#3ecfb2;border-color:rgba(62,207,178,.5)}.bfoot button{min-height:0;padding:3px 12px;font-size:12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
 .bqw{position:relative;margin-bottom:8px}.bqw .bq{margin-top:0;padding-right:34px}.bqx{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;line-height:1}
 .bpost.flash{animation:flashc 2s ease}.buid{flex-basis:100%;font-size:12px;word-break:break-all}.buid code{font-size:12px}.buid button{min-height:0!important;padding:2px 10px!important;font-size:12px}.badm{margin-left:8px;color:#3ecfb2}.badmt{display:inline-block;padding:1px 8px;border-radius:999px;background:#3ecfb2;color:#0b1715;font-size:11px;font-weight:800;line-height:1.6}.brr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.brr button,.bh .brep{min-height:0;padding:3px 10px;font-size:12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}.bh .brep{color:#e5484d;border-color:rgba(229,72,77,.5);margin-left:0}.bh .badel{min-height:0;padding:3px 10px;font-size:12px;border-radius:999px;border:1px solid #e5484d;background:none;color:#e5484d;cursor:pointer}.bh .badel.on{background:#e5484d;color:#fff;font-weight:700}.bblk .brow{margin:6px 0}
 .bform textarea{width:100%;box-sizing:border-box;min-height:80px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;resize:vertical}
@@ -1672,11 +1674,11 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 const ADMIN_TAG = "運営";
 let admins = new Set();
 const tag = uid => admins.has(uid) ? `<b class="badmt">${ADMIN_TAG}</b>` : `<span class="note">#${esc(String(uid || "").slice(0, 4))}</span>`;
-let fb = null, cur = null, unsub = null, posts = [], user = null, prof = null, err = "", busy = false, last = 0, editName = false, rep = null, done = new Set(), admin = false, delAsk = null, quote = null, qcache = {};
+let fb = null, cur = null, unsub = null, posts = [], user = null, prof = null, err = "", busy = false, last = 0, editName = false, rep = null, done = new Set(), admin = false, delAsk = null, quote = null, reply = null, openR = new Set(), qcache = {};
 const REASONS = ["誹謗中傷", "個人情報", "根拠のない噂・なりすまし", "宣伝・スパム", "その他"];
 Object.assign(window.T16DYN = window.T16DYN || {}, { "掲示板": "Board", "Googleでログイン": "Sign in with Google", "ログアウト": "Sign out", "投稿": "Post",
   "まだ書き込みはありません。": "No posts yet.", "書き込むにはGoogleでログインしてください。": "Sign in with Google to post.", "読み込み中…": "Loading…",
-  "ブロック": "Block", "引用する": "Quote", "この書き込みは削除されました": "This post was deleted", "運営": "Admin", "自分のID：": "Your ID: ", "コピー": "Copy", "コピーしました": "Copied", "運営者": "Owner", "削除": "Delete", "本当に削除": "Really delete", "運営者として削除できます": "You can delete posts as the owner", "通報": "Report", "通報しました": "Reported", "通報の理由：": "Reason: ", "やめる": "Cancel", "誹謗中傷": "Abuse", "個人情報": "Personal info", "根拠のない噂・なりすまし": "False rumour / impersonation", "宣伝・スパム": "Ad / spam", "その他": "Other", "解除": "Unblock", "変更": "Change", "保存": "Save", "名前：": "Name: ", "ニックネームを決めてください（20文字まで）": "Choose a nickname (up to 20 characters)",
+  "ブロック": "Block", "引用する": "Quote", "返信": "Reply", "返信を書く（500文字まで）": "Write a reply (up to 500 characters)", " さんへの返信": " — replying", "への返信": " — replying", "この書き込みは削除されました": "This post was deleted", "運営": "Admin", "自分のID：": "Your ID: ", "コピー": "Copy", "コピーしました": "Copied", "運営者": "Owner", "削除": "Delete", "本当に削除": "Really delete", "運営者として削除できます": "You can delete posts as the owner", "通報": "Report", "通報しました": "Reported", "通報の理由：": "Reason: ", "やめる": "Cancel", "誹謗中傷": "Abuse", "個人情報": "Personal info", "根拠のない噂・なりすまし": "False rumour / impersonation", "宣伝・スパム": "Ad / spam", "その他": "Other", "解除": "Unblock", "変更": "Change", "保存": "Save", "名前：": "Name: ", "ニックネームを決めてください（20文字まで）": "Choose a nickname (up to 20 characters)",
   "書き込みは後から消したり直したりできません。ほかの人を傷つける書き込みや個人情報は書かないでください。": "Posts can't be deleted or edited later. No abuse or personal information, please." });
 el.innerHTML = `<h3>掲示板</h3><div class="bbar"></div>
 <form class="bname" hidden><span class="note">ニックネームを決めてください（20文字まで）</span><div class="brow"><input maxlength="20" placeholder="ニックネーム"><button type="submit">保存</button></div></form>
@@ -1706,10 +1708,14 @@ function paint() {
   nform.hidden = !user || prof === null || (hasName && !editName);
   form.hidden = !user || !hasName || editName;
   errEl.textContent = err;
-  qprev.innerHTML = quote ? `<div class="bqw">${qbox(quote)}<button type="button" class="bqx" aria-label="引用をやめる">×</button></div>` : "";
+  const rp = reply && findNo(reply);
+  qprev.innerHTML = (reply ? `<div class="brw"><span><span class="brl">&gt;&gt;${reply}</span> ${rp && !rp.gone ? esc(rp.name || "名無し") + " さんへの返信" : "への返信"}</span><button type="button" class="brxx" aria-label="返信をやめる">×</button></div>` : "")
+    + (quote ? `<div class="bqw">${qbox(quote)}<button type="button" class="bqx" aria-label="引用をやめる">×</button></div>` : "");
+  ta.placeholder = reply ? "返信を書く（500文字まで）" : "この銘柄について書き込む（500文字まで）";
+  const rcount = {}; for (const x of posts || []) if (x.r) (rcount[x.r] = rcount[x.r] || []).push(x);
   const bl = blocked();
   const vis = posts === null ? null : posts.filter(p => !bl.has(p.uid));
-  list.innerHTML = vis === null ? `<p class="note">読み込み中…</p>` : vis.length ? vis.map(p => `<div class="bpost" id="bp${p.no || ""}"><div class="bh">${p.no ? `<span class="bno">${p.no}</span>` : ""}<i>${esc((p.name || "?").slice(0, 1))}</i><b>${esc(p.name || "名無し")}</b>${tag(p.uid)}<span class="note bts">${when(p.ts)}</span>${admin ? (delAsk === p.id ? `<button type="button" class="badel on" data-id="${esc(p.id)}">本当に削除</button>` : `<button type="button" class="badel" data-id="${esc(p.id)}">削除</button>`) : ""}${user && p.uid !== user.uid ? (done.has(p.id) ? `<span class="note">通報しました</span>` : `<button type="button" class="brep" data-id="${esc(p.id)}">通報</button>`) + `<button type="button" class="bblock" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}">ブロック</button>` : ""}</div><div class="bt">${esc(p.text)}</div>${p.q ? qbox(p.q) : ""}${user && prof && prof.name && p.no ? `<div class="bfoot"><button type="button" class="bquote" data-no="${p.no}">引用する</button></div>` : ""}${rep === p.id ? `<div class="brr"><span class="note">通報の理由：</span>${REASONS.map((r, i) => `<button type="button" class="brs" data-id="${esc(p.id)}" data-r="${i}">${r}</button>`).join("")}<button type="button" class="brx">やめる</button></div>` : ""}</div>`).join("") : `<p class="note">まだ書き込みはありません。</p>`;
+  list.innerHTML = vis === null ? `<p class="note">読み込み中…</p>` : vis.length ? vis.map(p => `<div class="bpost" id="bp${p.no || ""}"><div class="bh">${p.no ? `<span class="bno">${p.no}</span>` : ""}<i>${esc((p.name || "?").slice(0, 1))}</i><b>${esc(p.name || "名無し")}</b>${tag(p.uid)}<span class="note bts">${when(p.ts)}</span>${admin ? (delAsk === p.id ? `<button type="button" class="badel on" data-id="${esc(p.id)}">本当に削除</button>` : `<button type="button" class="badel" data-id="${esc(p.id)}">削除</button>`) : ""}${user && p.uid !== user.uid ? (done.has(p.id) ? `<span class="note">通報しました</span>` : `<button type="button" class="brep" data-id="${esc(p.id)}">通報</button>`) + `<button type="button" class="bblock" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}">ブロック</button>` : ""}</div>${p.r ? `<a class="brl" data-jump="${p.r}">&gt;&gt;${p.r}</a>` : ""}<div class="bt">${esc(p.text)}</div>${p.q ? qbox(p.q) : ""}<div class="bfoot">${p.no && rcount[p.no] ? `<button type="button" class="bshow" data-no="${p.no}">返信 ${rcount[p.no].length}件${openR.has(p.no) ? "を閉じる" : ""}</button>` : ""}<span class="bsp"></span>${user && prof && prof.name && p.no ? `<button type="button" class="breply" data-no="${p.no}">返信</button><button type="button" class="bquote" data-no="${p.no}">引用する</button>` : ""}</div>${p.no && openR.has(p.no) && rcount[p.no] ? `<div class="brs2">${rcount[p.no].slice().reverse().map(x => `<div class="bri" data-jump="${x.no}"><div class="bqh"><b>${esc(x.name || "名無し")}</b>${tag(x.uid)}<span class="note">${x.no}</span></div><div class="bqt">${esc(x.text)}</div></div>`).join("")}</div>` : ""}${rep === p.id ? `<div class="brr"><span class="note">通報の理由：</span>${REASONS.map((r, i) => `<button type="button" class="brs" data-id="${esc(p.id)}" data-r="${i}">${r}</button>`).join("")}<button type="button" class="brx">やめる</button></div>` : ""}</div>`).join("") : `<p class="note">まだ書き込みはありません。</p>`;
   const bn = (prof && prof.bnames) || {};
   blk.innerHTML = user && bl.size ? `<details><summary>ブロック中のユーザー（${bl.size}人）</summary>${[...bl].map(u => `<div class="brow"><span>${esc(bn[u] || "")}${tag(u)}</span><button type="button" class="bunb" data-uid="${esc(u)}">解除</button></div>`).join("")}</details>` : "";
 }
@@ -1746,7 +1752,7 @@ async function saveProf(patch) {
   const p = { name: (prof && prof.name) || "", blocked: (prof && prof.blocked) || [], bnames: (prof && prof.bnames) || {}, ...patch };
   await fb.fs.setDoc(fb.fs.doc(fb.D, "users", user.uid), p);
 }
-window.T16Board = code => { if (code === cur) return; cur = code; err = ""; ta.value = ""; quote = null; qcache = {}; sub(code); };
+window.T16Board = code => { if (code === cur) return; cur = code; err = ""; ta.value = ""; quote = null; reply = null; openR = new Set(); qcache = {}; sub(code); };
 el.addEventListener("click", async e => {
   const t = e.target;
   if (!fb && (t.closest(".bin") || t.closest(".bout"))) await init();
@@ -1762,6 +1768,9 @@ el.addEventListener("click", async e => {
     }
     else if (t.closest(".bquote")) { quote = +t.closest(".bquote").dataset.no; paint(); form.scrollIntoView({ block: "center", behavior: "smooth" }); ta.focus(); }
     else if (t.closest(".bqx")) { quote = null; paint(); }
+    else if (t.closest(".breply")) { reply = +t.closest(".breply").dataset.no; paint(); form.scrollIntoView({ block: "center", behavior: "smooth" }); ta.focus(); }
+    else if (t.closest(".brxx")) { reply = null; paint(); }
+    else if (t.closest(".bshow")) { const n = +t.closest(".bshow").dataset.no; openR.has(n) ? openR.delete(n) : openR.add(n); paint(); }
     else if (t.closest("[data-jump]") && !t.closest(".bqprev")) { const x = document.getElementById("bp" + t.closest("[data-jump]").dataset.jump); if (x) { x.scrollIntoView({ block: "center", behavior: "smooth" }); x.classList.remove("flash"); void x.offsetWidth; x.classList.add("flash"); } }
     else if (t.closest(".brep")) { rep = t.closest(".brep").dataset.id; paint(); }
     else if (t.closest(".brx")) { rep = null; paint(); }
@@ -1794,16 +1803,17 @@ form.addEventListener("submit", async e => {
   if (Date.now() - last < 20000) { err = "連続の書き込みは20秒あけてください"; paint(); return; }
   busy = true; err = "";
   try {
-    const { fs, D } = fb, code = cur, q = quote;
+    const { fs, D } = fb, code = cur, q = quote, r = reply;
     await fs.runTransaction(D, async tx => {
       const bref = fs.doc(D, "boards", code), b = await tx.get(bref);
       const n = (b.exists() ? b.data().n : 0) + 1;
       tx.set(bref, { n });
       const d = { uid: user.uid, name: prof.name, text: t.slice(0, 500), ts: fs.serverTimestamp(), no: n };
       if (q && q < n) d.q = q;
+      if (r && r < n) d.r = r;
       tx.set(fs.doc(D, "boards", code, "posts", String(n)), d);
     });
-    ta.value = ""; quote = null; last = Date.now();
+    ta.value = ""; quote = null; if (r) openR.add(r); reply = null; last = Date.now();
   } catch (x) { err = "書き込めませんでした（" + (x.code || x.message) + "）"; }
   busy = false; paint();
 });
