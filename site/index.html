@@ -66,7 +66,8 @@ html[lang=en] .rt{margin-left:.35em}
 .brw{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 10px;border-radius:10px;background:rgba(62,207,178,.1);font-size:13px}.brw button{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;line-height:1;padding:0;min-height:0}
 .bthread{display:flex;flex-direction:column;gap:6px}.btree{margin-left:18px;padding-left:12px;border-left:2px solid rgba(62,207,178,.45);display:flex;flex-direction:column;gap:6px}.bpost.bsub{padding:8px 10px}.bfoot button{min-height:0;padding:3px 12px;font-size:12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
 .bqw{position:relative;margin-bottom:8px}.bqw .bq{margin-top:0;padding-right:34px}.bqx{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;line-height:1}
-.bpost.flash{animation:flashc 2s ease}.buid{flex-basis:100%;font-size:12px;word-break:break-all}.buid code{font-size:12px}.buid button{min-height:0!important;padding:2px 10px!important;font-size:12px}.badm{margin-left:8px;color:#3ecfb2}.badmt{position:relative;display:inline-flex;align-items:center;gap:3px;padding:1px 8px 1px 9px;border-radius:4px;overflow:hidden;vertical-align:middle;
+.bpost.flash{animation:flashc 2s ease}.buid{flex-basis:100%;font-size:12px;word-break:break-all}.buid code{font-size:12px}.buid button{min-height:0!important;padding:2px 10px!important;font-size:12px}.badm{margin-left:8px;color:#3ecfb2}.useall{display:flex;gap:8px;margin:4px 0 10px}.useall button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}.useall button:disabled{opacity:.4;cursor:default}.usewarn{margin:0 0 10px;color:#ff8a80;font-size:13px}
+.badmt{position:relative;display:inline-flex;align-items:center;gap:3px;padding:1px 8px 1px 9px;border-radius:4px;overflow:hidden;vertical-align:middle;
  background:linear-gradient(180deg,#ffffff 0%,#e4e8ee 28%,#9aa3ad 55%,#e9edf2 75%,#b6bec8 100%);color:#141a2c;border:1px solid rgba(255,255,255,.85);
  box-shadow:0 0 0 1px rgba(20,26,44,.9),0 0 10px rgba(210,225,255,.45);font-family:"ITC Fenice","Didot","Bodoni 72","Bodoni Moda",serif;font-size:11px;font-weight:700;letter-spacing:.12em;line-height:1.6}
 .badmt::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.95),transparent);transform:skewX(-20deg);animation:badsh 3.6s ease-in-out infinite}
@@ -525,7 +526,7 @@ const T16 = (() => {
   let OFF = new Set();
   try { OFF = new Set(JSON.parse(localStorage.getItem("t16off") || "[]").filter(i => i >= 0 && i < NI)); } catch (e) {}
   function setOff(a) {
-    OFF = new Set(a); if (OFF.size >= NI) OFF = new Set();
+    OFF = new Set(a);
     try { OFF.size ? localStorage.setItem("t16off", JSON.stringify([...OFF])) : localStorage.removeItem("t16off"); } catch (e) {}
   }
   const sgn = v => v > 0 ? "+" + v : v < 0 ? "−" + (-v) : "0";
@@ -990,7 +991,7 @@ const TH_UI = [
   [14, [["", "wrS", "以上で売り"], ["", "wrB", "以下で買い"]]],
   [17, [["", "volX", "倍以上で判定"]]],
   [-1, [["±", "ov", "以上で「優勢」"]]]];
-Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "倍以上で判定": "x or more: judge", "以下で買い": "or less: Buy",
+Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "すべて選択": "Select all", "すべて解除": "Clear all", "指標が1つも選ばれていません。使う指標にチェックを入れてください。": "No indicators selected. Check the ones you want to use.", "倍以上で判定": "x or more: judge", "以下で買い": "or less: Buy",
   "以上で買い": "or more: Buy", "以下で売り": "or less: Sell", "%以上で売り": "% or more: Sell", "%以下で買い": "% or less: Buy", "%以上で買い": "% or more: Buy", "%以下で売り": "% or less: Sell",
   "以上で判定": "or more to judge", "一覧から削除": "Remove from list", "以上で「優勢」": "or more: Strong", "スコア": "Score", "総合": "Overall", "基準値": "Thresholds", "設定": "Settings",
   "初期値に戻す": "Reset to defaults", "（変更あり）": " (customized)", "数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。": "Changes apply to every stock right away (saved on this device)." });
@@ -1010,7 +1011,7 @@ function jumpTo(code) {
 function rulesBox() {
   const th = T16.getTH(), off = new Set(T16.getOff()), dirty = off.size > 0 || Object.keys(T16.DEF).some(k => th[k] !== T16.DEF[k]), rs = T16.rules();
   const inp = k => `<input type="number" inputmode="decimal" step="any" class="thi${th[k] !== T16.DEF[k] ? " chg" : ""}" data-th="${k}" value="${th[k]}">`;
-  return `<h3 class="dlgh">設定${dirty ? "<span class=\"chgm\">（変更あり）</span>" : ""}</h3><div class="rl">${T16.NAMES.map((n, i) => `<div class="ru${off.has(i) ? " off" : ""}"><label class="use"><input type="checkbox" data-use="${i}"${off.has(i) ? "" : " checked"}><b>${n}</b></label>（${esc(rs.R[i][0])}）<span class="rt">${esc(rs.R[i][1])}</span></div>`).join("")}
+  return `<h3 class="dlgh">設定${dirty ? "<span class=\"chgm\">（変更あり）</span>" : ""}</h3><div class="useall"><button type="button" data-useall="1"${off.size ? "" : " disabled"}>すべて選択</button><button type="button" data-useall="0"${off.size >= T16.NAMES.length ? " disabled" : ""}>すべて解除</button></div>${off.size >= T16.NAMES.length ? `<p class="usewarn">指標が1つも選ばれていません。使う指標にチェックを入れてください。</p>` : ""}<div class="rl">${T16.NAMES.map((n, i) => `<div class="ru${off.has(i) ? " off" : ""}"><label class="use"><input type="checkbox" data-use="${i}"${off.has(i) ? "" : " checked"}><b>${n}</b></label>（${esc(rs.R[i][0])}）<span class="rt">${esc(rs.R[i][1])}</span></div>`).join("")}
   <div>${rs.ov}</div>
   <div class="thbox"><h4>基準値</h4>
   ${TH_UI.map(([i, fs]) => `<div class="thr${off.has(i) ? " off" : ""}"><b>${i < 0 ? "総合" : T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
@@ -1044,10 +1045,10 @@ document.addEventListener("change", e => {
   applyTH(o);
 });
 document.addEventListener("click", e => { if (e.target.closest("#threset")) applyTH({}, []); });
+document.addEventListener("click", e => { const b = e.target.closest("[data-useall]"); if (b) applyTH(T16.getTH(), b.dataset.useall === "1" ? [] : T16.NAMES.map((n, i) => i)); });
 document.addEventListener("change", e => {
   if (!e.target.matches || !e.target.matches("input[data-use]")) return;
   const off = [...document.querySelectorAll("input[data-use]")].filter(c => !c.checked).map(c => +c.dataset.use);
-  if (off.length >= T16.NAMES.length) { e.target.checked = true; return; }
   applyTH(T16.getTH(), off);
 });
 
