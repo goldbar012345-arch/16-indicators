@@ -354,6 +354,12 @@ body{background:transparent}
 .bt b{display:block;font-size:14px}.bt small{display:block;font-size:11px}
 .bt .sig{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--nt)}.bt .sig.b{background:var(--up)}.bt .sig.s{background:var(--dn);color:#06160a}
 .btd summary{cursor:pointer;font-size:14px;color:var(--acc);margin:8px 0}
+
+.drawbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}
+.drawbar button{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:13px;cursor:pointer}
+.drawbar button.on{background:#4dd2ff;border-color:#4dd2ff;color:#04121a;font-weight:700}
+.drawbar span{font-size:12px;color:#ffd34d}
+.fig.drawing{outline:2px solid #4dd2ff;cursor:crosshair}
 </style>
 <script>
 /* tech16 計算エンジン（Python版 tech16.py の移植） */
@@ -1170,8 +1176,8 @@ function detailView(key) {
   <div class="lamps" role="img" aria-label="指標のランプ">${r.rows.map(z => `<i class="${cls(z[1])}"></i>`).join("")}</div>
   <div class="ptabs" role="tablist">${PANES.map((t, i) => `<button type="button" role="tab" data-pane="${i}" class="${i === (S.pane || 0) ? "on" : ""}">${t}</button>`).join("")}</div>
   <div class="panes" id="panes"><section class="pane">
-  ${ivHTML()}
-  <div class="fig" id="fig1"><svg id="ch1" role="img" aria-label="${name}のチャート"></svg></div><div class="note" id="chmsg"></div>
+  ${ivHTML()}${drawBar()}
+  <div class="fig${S.drawMode ? " drawing" : ""}" id="fig1"><svg id="ch1" role="img" aria-label="${name}のチャート"></svg></div><div class="note" id="chmsg"></div>
   <div class="lg"><span><b style="background:#ff8a1c;height:8px"></b>陽線</span><span><b style="background:#f4f4f4;height:8px"></b>陰線</span><span><b style="background:#ff3df0"></b>5本線</span><span><b style="background:#35e04a"></b>25本線</span><span><b style="background:#7fb0ff"></b>75本線</span><span><b style="background:rgba(255,59,47,.35);height:8px"></b>陽雲</span><span><b style="background:rgba(58,209,74,.3);height:8px"></b>陰雲</span><span><b style="background:#d9a21b;height:8px"></b>出来高</span></div>
   <div class="fig fig2" id="fig2"><svg id="ch2" role="img" aria-label="MACD"></svg></div>
   <div class="lg"><span><b style="background:var(--ink)"></b>MACD</span><span><b style="background:#ff3df0"></b>シグナル</span><span>棒：差</span></div>
@@ -1219,7 +1225,7 @@ const TH_UI = [
   [14, [["", "wrS", "以上で売り"], ["", "wrB", "以下で買い"]]],
   [17, [["", "volX", "倍以上で判定"]]],
   [-1, [["±", "ov", "以上で「優勢」"]]]];
-Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "すべて": "All", "指標が1つも選ばれていません。使う指標にチェックを入れてください。": "No indicators selected. Check the ones you want to use.", "倍以上で判定": "x or more: judge", "期間": "Periods", "短期": "Short", "中期": "Mid", "長期": "Long", "シグナル": "Signal", "日": "d", "判定に使う日数です（スクリーニングは初期値で計算）。": "Days used for judgments (the screener uses the defaults).", "以下で買い": "or less: Buy",
+Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "すべて": "All", "指標が1つも選ばれていません。使う指標にチェックを入れてください。": "No indicators selected. Check the ones you want to use.", "倍以上で判定": "x or more: judge", "期間": "Periods", "水平線": "H-line", "トレンドライン": "Trendline", "1本消す": "Undo", "全部消す": "Clear", "線を引きたい価格をタップ": "Tap a price", "1点目をタップ": "Tap the 1st point", "2点目をタップ": "Tap the 2nd point", "短期": "Short", "中期": "Mid", "長期": "Long", "シグナル": "Signal", "日": "d", "判定に使う日数です（スクリーニングは初期値で計算）。": "Days used for judgments (the screener uses the defaults).", "以下で買い": "or less: Buy",
   "以上で買い": "or more: Buy", "以下で売り": "or less: Sell", "%以上で売り": "% or more: Sell", "%以下で買い": "% or less: Buy", "%以上で買い": "% or more: Buy", "%以下で売り": "% or less: Sell",
   "以上で判定": "or more to judge", "一覧から削除": "Remove from list", "以上で「優勢」": "or more: Strong", "スコア": "Score", "総合": "Overall", "基準値": "Thresholds", "設定": "Settings",
   "初期値に戻す": "Reset to defaults", "（変更あり）": " (customized)", "数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。": "Changes apply to every stock right away (saved on this device)." });
@@ -1400,7 +1406,26 @@ function ind(rows) {
   const e12 = ew(C, 12), e26 = ew(C, 26), macd = e12.map((v, i) => v - e26[i]), sig = ew(macd, 9);
   return { ma5: sma(5), ma25: sma(25), ma75: sma(75), sA, sB, macd, sig, hist: macd.map((v, i) => v - sig[i]) };
 }
-let ro1 = null, ro2 = null, rafQ = 0;
+let ro1 = null, ro2 = null, rafQ = 0, G = null;
+/* チャートの線（銘柄ごとにこの端末に保存） */
+function linesOf(code) { try { return (JSON.parse(localStorage.getItem("t16lines") || "{}")[code]) || []; } catch (e) { return []; } }
+function saveLines(code, a) { try { const o = JSON.parse(localStorage.getItem("t16lines") || "{}"); if (a.length) o[code] = a; else delete o[code]; localStorage.setItem("t16lines", JSON.stringify(o)); } catch (e) {} }
+function drawBar() {
+  const code = (location.hash.match(/^#s(.+)$/) || [])[1] || "", n = linesOf(code).length;
+  const msg = S.drawMode === "h" ? "線を引きたい価格をタップ" : S.drawMode === "l" ? (S.drawPend ? "2点目をタップ" : "1点目をタップ") : "";
+  return `<div class="drawbar" id="drawbar"><button type="button" data-draw="h"${S.drawMode === "h" ? ' class="on"' : ""}>水平線</button><button type="button" data-draw="l"${S.drawMode === "l" ? ' class="on"' : ""}>トレンドライン</button>`
+    + (n ? `<button type="button" data-draw="undo">1本消す</button><button type="button" data-draw="clear">全部消す</button>` : "") + (msg ? `<span>${msg}</span>` : "") + `</div>`;
+}
+function paintDrawBar() { const b = document.getElementById("drawbar"); if (b) b.outerHTML = drawBar(); const f = document.getElementById("fig1"); if (f) f.classList.toggle("drawing", !!S.drawMode); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-draw]"); if (!b) return;
+  const code = (location.hash.match(/^#s(.+)$/) || [])[1]; if (!code) return;
+  const k = b.dataset.draw;
+  if (k === "h" || k === "l") { S.drawMode = S.drawMode === k ? null : k; S.drawPend = null; }
+  else if (k === "undo") saveLines(code, linesOf(code).slice(0, -1));
+  else if (k === "clear") saveLines(code, []);
+  paintDrawBar(); drawCharts(code);
+});
 function drawCharts(code) {
   const svg1 = $("#ch1"), svg2 = $("#ch2"); if (!svg1) return;
   loadCD(code);
@@ -1453,6 +1478,15 @@ function drawCharts(code) {
       prevDay = dk;
       o += `<text x="${Math.max(X(i), 9)}" y="${Hh - 6}" font-size="11" text-anchor="${i === s0 ? "start" : "middle"}" fill="#dfe3ff">${tLabel(rows[i].t, iv, first && !"DWM".includes(iv))}</text>`;
     }
+    G = { s0, N, F, w, padT, h, lo, hi };
+    const ix = t => { let a = 0, b = len - 1; if (t <= rows[0].t) return 0; if (t >= rows[b].t) return b + (t - rows[b].t) / Math.max(1, rows[b].t - rows[b - 1].t); while (b - a > 1) { const m = (a + b) >> 1; if (rows[m].t <= t) a = m; else b = m; } return a + (t - rows[a].t) / Math.max(1, rows[b].t - rows[a].t); };
+    o += `<clipPath id="clp"><rect x="6" y="${padT}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#clp)">`;
+    for (const ln of linesOf(code)) {
+      if (ln.k === "h") { const y = Y(ln.p); o += `<line x1="6" x2="${6 + w}" y1="${y}" y2="${y}" stroke="#ffd34d" stroke-width="1.4"/><text x="${6 + w - 4}" y="${y - 4}" text-anchor="end" font-size="11" fill="#ffd34d">${fp(ln.p)}</text>`; }
+      else { const i1 = ix(ln.a[0]), i2 = ix(ln.b[0]); if (Math.abs(i2 - i1) < 1e-6) continue; const sl = (ln.b[1] - ln.a[1]) / (i2 - i1), iE = s0 + N + F; o += `<line x1="${X(i1)}" y1="${Y(ln.a[1])}" x2="${X(iE)}" y2="${Y(ln.a[1] + sl * (iE - i1))}" stroke="#4dd2ff" stroke-width="1.4"/>`; }
+    }
+    if (S.drawPend && S.drawPend.code === code) o += `<circle cx="${X(ix(S.drawPend.a[0]))}" cy="${Y(S.drawPend.a[1])}" r="4" fill="#4dd2ff"/>`;
+    o += `</g>`;
     const lb = rows[e];
     o += `<text x="10" y="${padT + 14}" font-size="12" fill="#dfe3ff">${esc(ivName(iv))}　${tLabel(lb.t, iv, true)}　終 ${fp(lb.c)}</text>`;
     svg1.innerHTML = o;
@@ -1471,6 +1505,21 @@ function drawCharts(code) {
     svg2.innerHTML = o;
   };
   const redraw = () => { if (rafQ) return; rafQ = requestAnimationFrame(() => { rafQ = 0; draw1(); draw2(); }); };
+  // 線を引くモード：チャートをタップした位置を価格・日時に戻して保存
+  const f1 = $("#fig1");
+  if (f1) f1.onclick = ev => {
+    if (!S.drawMode || !G) return;
+    const r = svg1.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
+    if (py < G.padT || py > G.padT + G.h) return;
+    const fi = G.s0 + (px - 6) / (G.w / (G.N + G.F)) - 0.5, price = G.hi - (py - G.padT) / G.h * (G.hi - G.lo);
+    const i0 = Math.max(0, Math.min(len - 1, Math.floor(fi))), i1 = Math.min(len - 1, i0 + 1);
+    const t = fi >= len - 1 ? rows[len - 1].t + (fi - (len - 1)) * (rows[len - 1].t - rows[len - 2].t) : rows[i0].t + (fi - i0) * (rows[i1].t - rows[i0].t);
+    const pr = Math.round(price * 10) / 10;
+    if (S.drawMode === "h") { saveLines(code, [...linesOf(code), { k: "h", p: pr }]); S.drawMode = null; }
+    else if (!S.drawPend) { S.drawPend = { code, a: [t, pr] }; }
+    else { saveLines(code, [...linesOf(code), { k: "l", a: S.drawPend.a, b: [t, pr] }]); S.drawPend = null; S.drawMode = null; }
+    paintDrawBar(); redraw();
+  };
   ro1 && ro1.disconnect(); ro2 && ro2.disconnect();
   ro1 = new ResizeObserver(draw1); ro1.observe(svg1); ro2 = new ResizeObserver(draw2); ro2.observe(svg2);
   [$("#fig1"), $("#fig2")].forEach(el => zoomBind(el, redraw, () => len));
@@ -1722,7 +1771,7 @@ document.addEventListener("click", ev => {
   const ow = document.querySelector(".sw.open");
   if (ow && !LP.just && !ev.target.closest(".swdel")) { ev.preventDefault(); ev.stopPropagation(); ow.classList.remove("open"); S.openK = null; return; }
   if (LP.just && ev.target.closest(".card")) { ev.preventDefault(); ev.stopPropagation(); LP.just = false; } }, true);
-addEventListener("hashchange", () => { if (location.hash.startsWith("#s")) loadSnap(location.hash.slice(2)); S.confirmDel = false; S.ivOpen = false; S.zoom = { n: defN(S.iv), end: 0 }; render(); scrollTo(0, 0); });
+addEventListener("hashchange", () => { if (location.hash.startsWith("#s")) loadSnap(location.hash.slice(2)); S.confirmDel = false; S.drawMode = null; S.drawPend = null; S.ivOpen = false; S.zoom = { n: defN(S.iv), end: 0 }; render(); scrollTo(0, 0); });
 try { S.sort = localStorage.getItem("t16sort") || "add"; } catch (e) {}
 fetch("logo/index.json").then(r => r.json()).then(a => { S.logos = Array.isArray(a) ? Object.fromEntries(a.map(c => [c, "png"])) : a; render(); }).catch(() => {});
 fetch("yomi.json").then(r => r.json()).then(y => { S.yomi = y; if (S.list) S.list.forEach(x => { x.k = null; }); }).catch(() => {});
