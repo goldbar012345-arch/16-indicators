@@ -61,6 +61,20 @@ html[lang=en] .rt{margin-left:.35em}
 .bh i{width:26px;height:26px;border-radius:50%;flex:none;background:#3a3f46;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700}
 .bh .bts{margin-left:auto}.bname input{flex:1;min-width:0;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
 .bblk{margin-top:12px}
+.bvote{min-height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:13px;cursor:pointer;margin-right:6px;font-variant-numeric:tabular-nums}.bvote.on{border-color:#3ecfb2;background:rgba(62,207,178,.15)}
+.bu{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left}.bu b{font-size:13px}
+.bav{overflow:hidden}.bav img{width:100%;height:100%;object-fit:cover;display:block}
+.bpv{position:fixed;inset:0;z-index:50;background:rgba(3,6,16,.72);display:grid;place-items:center;padding:16px}.bpv[hidden]{display:none}
+.bpvc{width:min(420px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#10162a;border:1px solid var(--line);border-radius:18px;padding:18px;position:relative;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.bpvx{position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:50%;border:0;background:#26304d;color:#fff;font-size:18px;cursor:pointer}
+.bpvh{display:flex;align-items:center;gap:14px;margin-bottom:10px}.bpvh .bbig{width:72px;height:72px;border-radius:50%;flex:none;background:#28304d;display:grid;place-items:center;font-style:normal;font-size:30px;font-weight:700;overflow:hidden}
+.bpvh .bbig img{width:100%;height:100%;object-fit:cover}.bpvn{font-size:20px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.bpvbio{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;color:#cfd5e2;margin:6px 0 12px}
+.bpvcnt{display:flex;gap:16px;margin-bottom:14px}.bpvcnt button{background:none;border:0;padding:0;color:var(--mute,#9a9fa6);font:inherit;cursor:pointer}.bpvcnt b{color:var(--ink);font-size:17px;margin-right:4px}
+.bpvbtn{min-height:40px;padding:0 20px;border-radius:999px;border:1px solid #3ecfb2;background:#3ecfb2;color:#0b1715;font-weight:700;cursor:pointer}.bpvbtn.on{background:none;color:#3ecfb2}
+.bpvl{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}.bpvl .bu{width:100%;padding:8px 0}.bpvl i{width:30px;height:30px;border-radius:50%;flex:none;background:#28304d;display:grid;place-items:center;font-style:normal;font-weight:700}
+.bpve label{display:block;font-size:13px;color:var(--mute,#9a9fa6);margin:10px 0 4px}.bpve input[type=text],.bpve textarea{width:100%;box-sizing:border-box;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+.bpve .brow{display:flex;gap:8px;align-items:center;margin-top:14px}.bpve .bsec{background:none;border:1px solid var(--line);color:var(--ink);border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
 .bno{font-size:12px;color:var(--mute,#9a9fa6);font-variant-numeric:tabular-nums}
 .bq{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
 .bqh{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:2px}.bqt{font-size:13px;line-height:1.5;color:#cfd3d8;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;word-break:break-word}
@@ -2336,7 +2350,10 @@ const REASONS = ["誹謗中傷", "個人情報", "根拠のない噂・なりす
 Object.assign(window.T16DYN = window.T16DYN || {}, { "掲示板": "Board", "Googleでログイン": "Sign in with Google", "ログアウト": "Sign out", "投稿": "Post",
   "まだ書き込みはありません。": "No posts yet.", "書き込むにはGoogleでログインしてください。": "Sign in with Google to post.", "読み込み中…": "Loading…",
   "ブロック": "Block", "引用する": "Quote", "返信": "Reply", "返信を書く（500文字まで）": "Write a reply (up to 500 characters)", " さんへの返信": " — replying", "への返信": " — replying", "運営への返信": "Replying to the team", "この書き込みは削除されました": "This post was deleted", "運営": "Admin", "自分のID：": "Your ID: ", "コピー": "Copy", "コピーしました": "Copied", "運営者": "Owner", "削除": "Delete", "本当に削除": "Really delete", "運営者として削除できます": "You can delete posts as the owner", "通報": "Report", "通報しました": "Reported", "通報の理由：": "Reason: ", "やめる": "Cancel", "誹謗中傷": "Abuse", "個人情報": "Personal info", "根拠のない噂・なりすまし": "False rumour / impersonation", "宣伝・スパム": "Ad / spam", "その他": "Other", "解除": "Unblock", "変更": "Change", "保存": "Save", "名前：": "Name: ", "ニックネームを決めてください（20文字まで）": "Choose a nickname (up to 20 characters)",
-  "書き込みは後から消したり直したりできません。ほかの人を傷つける書き込みや個人情報は書かないでください。": "Posts can't be deleted or edited later. No abuse or personal information, please." });
+  "書き込みは後から消したり直したりできません。ほかの人を傷つける書き込みや個人情報は書かないでください。": "Posts can't be deleted or edited later. No abuse or personal information, please.",
+  "プロフィール": "Profile", "フォローする": "Follow", "フォロー中": "Following", "フォロー": "Following", "フォロワー": "Followers", "プロフィールを編集": "Edit profile",
+  "アイコン": "Icon", "画像を選ぶ": "Choose image", "アイコンを消す": "Remove icon", "名前（20文字まで）": "Name (up to 20 characters)", "自己紹介（160文字まで）": "Bio (up to 160 characters)",
+  "保存": "Save", "やめる": "Cancel", "まだいません。": "No one yet.", "閉じる": "Close" });
 el.innerHTML = `<h3>掲示板</h3><div class="bbar"></div>
 <form class="bname" hidden><span class="note">ニックネームを決めてください（20文字まで）</span><div class="brow"><input maxlength="20" placeholder="ニックネーム"><button type="submit">保存</button></div></form>
 <form class="bform" hidden><div class="bqprev"></div><textarea maxlength="500" rows="3" placeholder="この銘柄について書き込む（500文字まで）"></textarea>
@@ -2360,7 +2377,7 @@ function qbox(no, cls) {
 }
 function paint() {
   const hasName = !!(prof && prof.name) || admin;
-  bar.innerHTML = user ? (admin ? `<span class="bme">${tag(user.uid)}</span>` : hasName ? `<span class="bme"><span>名前：</span><b>${esc(prof.name)}</b>${tag(user.uid)}<button type="button" class="bren">変更</button></span>` : `<span></span>`) + `<button type="button" class="bout">ログアウト</button>`
+  bar.innerHTML = user ? (admin ? `<span class="bme">${tag(user.uid)}</span>` : hasName ? `<span class="bme"><button type="button" class="bu" data-uid="${esc(user.uid)}" data-name="${esc(prof.name)}">${avatar(user.uid, prof.name)}<b>${esc(prof.name)}</b></button>${tag(user.uid)}<button type="button" class="bme-p" data-uid="${esc(user.uid)}">プロフィール</button></span>` : `<span></span>`) + `<button type="button" class="bout">ログアウト</button>`
     : `<span class="note">掲示板を見る・書き込むには、Googleでログインしてください。</span><button type="button" class="bin">Googleでログイン</button>`;
   nform.hidden = !user || admin || prof === null || (hasName && !editName);
   form.hidden = !user || !hasName || editName;
@@ -2371,11 +2388,12 @@ function paint() {
   ta.placeholder = reply ? "返信を書く（500文字まで）" : "この銘柄について書き込む（500文字まで）";
   const bl = blocked();
   const vis = posts === null ? null : posts.filter(p => !bl.has(p.uid));
+  if (user) { getProf(user.uid); for (const x of vis || []) if (x.uid && !admins.has(x.uid)) getProf(x.uid); }
   const byNo = {}; for (const x of vis || []) if (x.no) byNo[x.no] = x;
   const rootOf = x => { let c = x, g = 0; while (c.r && byNo[c.r] && g++ < 50) c = byNo[c.r]; return c; };
   const kids = {}, roots = [];
   for (const x of vis || []) { const r = x.r ? rootOf(x) : x; if (r !== x) (kids[r.no] = kids[r.no] || []).push(x); else roots.push(x); }
-  const card = (p, sub, rootNo) => `<div class="${sub ? "bpost bsub" : "bpost"}" id="bp${p.no || ""}"><div class="bh">${p.no ? `<span class="bno">${p.no}</span>` : ""}${admins.has(p.uid) ? "" : `<i>${esc((p.name || "?").slice(0, 1))}</i><b>${esc(p.name || "名無し")}</b>`}${tag(p.uid)}<span class="note bts">${when(p.ts)}</span>${admin ? (delAsk === p.id ? `<button type="button" class="badel on" data-id="${esc(p.id)}">本当に削除</button>` : `<button type="button" class="badel" data-id="${esc(p.id)}">削除</button>`) : ""}${user && p.uid !== user.uid ? (done.has(p.id) ? `<span class="note">通報しました</span>` : `<button type="button" class="brep" data-id="${esc(p.id)}">通報</button>`) + `<button type="button" class="bblock" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}">ブロック</button>` : ""}</div>${p.r && (!sub || p.r !== rootNo) ? `<a class="brl" data-jump="${p.r}">&gt;&gt;${p.r}</a>` : ""}<div class="bt">${esc(p.text)}</div>${p.q ? qbox(p.q) : ""}${user && prof && prof.name && p.no ? `<div class="bfoot"><span class="bsp"></span><button type="button" class="breply" data-no="${p.no}">返信</button><button type="button" class="bquote" data-no="${p.no}">引用する</button></div>` : ""}${rep === p.id ? `<div class="brr"><span class="note">通報の理由：</span>${REASONS.map((r, i) => `<button type="button" class="brs" data-id="${esc(p.id)}" data-r="${i}">${r}</button>`).join("")}<button type="button" class="brx">やめる</button></div>` : ""}</div>`;
+  const card = (p, sub, rootNo) => `<div class="${sub ? "bpost bsub" : "bpost"}" id="bp${p.no || ""}"><div class="bh">${p.no ? `<span class="bno">${p.no}</span>` : ""}${admins.has(p.uid) ? "" : `<button type="button" class="bu" data-uid="${esc(p.uid)}" data-name="${esc(p.name || "")}">${avatar(p.uid, p.name)}<b>${esc(p.name || "名無し")}</b></button>`}${tag(p.uid)}<span class="note bts">${when(p.ts)}</span>${admin ? (delAsk === p.id ? `<button type="button" class="badel on" data-id="${esc(p.id)}">本当に削除</button>` : `<button type="button" class="badel" data-id="${esc(p.id)}">削除</button>`) : ""}${user && p.uid !== user.uid ? (done.has(p.id) ? `<span class="note">通報しました</span>` : `<button type="button" class="brep" data-id="${esc(p.id)}">通報</button>`) + `<button type="button" class="bblock" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}">ブロック</button>` : ""}</div>${p.r && (!sub || p.r !== rootNo) ? `<a class="brl" data-jump="${p.r}">&gt;&gt;${p.r}</a>` : ""}<div class="bt">${esc(p.text)}</div>${p.q ? qbox(p.q) : ""}${user && p.no ? `<div class="bfoot">${voteBtns(p)}<span class="bsp"></span>${prof && prof.name ? `<button type="button" class="breply" data-no="${p.no}">返信</button><button type="button" class="bquote" data-no="${p.no}">引用する</button>` : ""}</div>` : ""}${rep === p.id ? `<div class="brr"><span class="note">通報の理由：</span>${REASONS.map((r, i) => `<button type="button" class="brs" data-id="${esc(p.id)}" data-r="${i}">${r}</button>`).join("")}<button type="button" class="brx">やめる</button></div>` : ""}</div>`;
   if (!user) { list.innerHTML = ""; blk.innerHTML = ""; return; }
   list.innerHTML = vis === null ? `<p class="note">読み込み中…</p>` : roots.length ? roots.map(p => `<div class="bthread">${card(p, false)}${kids[p.no] ? `<div class="btree">${kids[p.no].slice().sort((a, b) => a.no - b.no).map(x => card(x, true, p.no)).join("")}</div>` : ""}</div>`).join("") : `<p class="note">まだ書き込みはありません。</p>`;
   const bn = (prof && prof.bnames) || {};
@@ -2429,6 +2447,157 @@ async function saveProf(patch) {
   const p = { name: (prof && prof.name) || "", blocked: (prof && prof.blocked) || [], bnames: (prof && prof.bnames) || {}, ...patch };
   await fb.fs.setDoc(fb.fs.doc(fb.D, "users", user.uid), p);
 }
+// ===== 👍・👎 =====
+// 自分の票は boards/{code}/posts/{id}/votes/{uid}、数は書き込み本体の up / down（ルールで票の変化と一致するか確かめる）
+const myVote = {};  // "code/id" -> 1 | -1 | 0 | "loading"
+function needVote(p) {
+  const k = cur + "/" + p.id; if (myVote[k] !== undefined || !fb || !user) return;
+  myVote[k] = "loading";
+  fb.fs.getDoc(fb.fs.doc(fb.D, "boards", cur, "posts", p.id, "votes", user.uid)).then(d => { myVote[k] = d.exists() ? d.data().v : 0; paint(); }).catch(() => { myVote[k] = 0; });
+}
+function voteBtns(p) {
+  needVote(p);
+  const v = myVote[cur + "/" + p.id];
+  return `<button type="button" class="bvote${v === 1 ? " on" : ""}" data-id="${esc(p.id)}" data-v="1" aria-label="いいね">👍 ${p.up || 0}</button><button type="button" class="bvote${v === -1 ? " on" : ""}" data-id="${esc(p.id)}" data-v="-1" aria-label="よくないね">👎 ${p.down || 0}</button>`;
+}
+async function vote(id, v) {
+  const { fs, D } = fb, code = cur, k = code + "/" + id;
+  const pref = fs.doc(D, "boards", code, "posts", id), vref = fs.doc(D, "boards", code, "posts", id, "votes", user.uid);
+  const nv = await fs.runTransaction(D, async tx => {
+    const ps = await tx.get(pref), vs = await tx.get(vref);
+    if (!ps.exists()) return 0;
+    const b = vs.exists() ? vs.data().v : 0, a = b === v ? 0 : v, d = ps.data();
+    tx.update(pref, { up: (d.up || 0) + (a === 1) - (b === 1), down: (d.down || 0) + (a === -1) - (b === -1) });
+    if (a) tx.set(vref, { v: a }); else tx.delete(vref);
+    return a;
+  });
+  myVote[k] = nv; paint();
+}
+
+// ===== プロフィール（アイコン・名前・自己紹介）とフォロー =====
+const profC = {};  // uid -> {name, bio, icon} | null（未作成） | "loading"
+function getProf(uid) {
+  if (!uid || profC[uid] !== undefined || !fb || !user) return profC[uid];
+  profC[uid] = "loading";
+  fb.fs.getDoc(fb.fs.doc(fb.D, "profiles", uid)).then(d => { profC[uid] = d.exists() ? d.data() : null; paint(); if (pv && pv.uid === uid) pvPaint(); }).catch(() => { profC[uid] = null; });
+  return "loading";
+}
+const okIcon = v => typeof v === "string" && /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+function avatar(uid, name, cls) {
+  const p = profC[uid];
+  return p && okIcon(p.icon) ? `<i class="bav ${cls || ""}"><img src="${p.icon}" alt=""></i>` : `<i class="${cls || ""}">${esc(((p && p.name) || name || "?").slice(0, 1))}</i>`;
+}
+const pvEl = document.createElement("div"); pvEl.className = "bpv"; pvEl.hidden = true; document.body.appendChild(pvEl);
+let pv = null;  // {uid, name, fr, fg, isF, list, rows, edit, icon}
+async function pvOpen(uid, name) {
+  pv = { uid, name: name || "", fr: null, fg: null, isF: false, list: null, rows: null, edit: false };
+  getProf(uid); pvEl.hidden = false; pvPaint();
+  try {
+    const { fs, D } = fb, c = fs.collection(D, "follows");
+    const [a, b, f] = await Promise.all([
+      fs.getCountFromServer(fs.query(c, fs.where("to", "==", uid))),
+      fs.getCountFromServer(fs.query(c, fs.where("from", "==", uid))),
+      uid !== user.uid ? fs.getDoc(fs.doc(D, "follows", user.uid + "_" + uid)) : null]);
+    if (!pv || pv.uid !== uid) return;
+    pv.fr = a.data().count; pv.fg = b.data().count; pv.isF = !!(f && f.exists()); pvPaint();
+  } catch (x) { if (pv) { pv.err = "読み込めませんでした（" + (x.code || x.message) + "）"; pvPaint(); } }
+}
+async function pvList(kind) {
+  if (!pv) return;
+  if (pv.list === kind) { pv.list = null; pvPaint(); return; }
+  pv.list = kind; pv.rows = null; pvPaint();
+  const { fs, D } = fb, uid = pv.uid;
+  const q = fs.query(fs.collection(D, "follows"), fs.where(kind === "fr" ? "to" : "from", "==", uid), fs.limit(100));
+  const s = await fs.getDocs(q);
+  if (!pv || pv.uid !== uid || pv.list !== kind) return;
+  pv.rows = s.docs.map(d => kind === "fr" ? d.data().from : d.data().to);
+  for (const u of pv.rows) getProf(u);
+  pvPaint();
+}
+function pvPaint() {
+  if (!pv) { pvEl.hidden = true; pvEl.innerHTML = ""; return; }
+  const p = profC[pv.uid], me = user && pv.uid === user.uid, nm = (p && p.name) || pv.name || "名無し";
+  const big = p && okIcon(p.icon) ? `<i class="bbig"><img src="${p.icon}" alt=""></i>` : `<i class="bbig">${esc(nm.slice(0, 1))}</i>`;
+  let body;
+  if (pv.edit) {
+    const ic = pv.icon !== undefined ? pv.icon : (p && p.icon) || "";
+    body = `<form class="bpve"><div class="bpvh">${okIcon(ic) ? `<i class="bbig"><img src="${ic}" alt=""></i>` : `<i class="bbig">${esc(nm.slice(0, 1))}</i>`}
+      <div><label class="bsec" style="display:inline-grid;place-items:center;margin:0;color:var(--ink)">画像を選ぶ<input type="file" accept="image/*" hidden class="bpvf"></label>
+      ${okIcon(ic) ? `<div><button type="button" class="bsec bpvrm" style="margin-top:6px">アイコンを消す</button></div>` : ""}</div></div>
+      <label>名前（20文字まで）</label><input type="text" class="bpvnm" maxlength="20" value="${esc((p && p.name) || (prof && prof.name) || "")}">
+      <label>自己紹介（160文字まで）</label><textarea class="bpvbi" maxlength="160" rows="4">${esc((p && p.bio) || "")}</textarea>
+      <div class="note berr">${esc(pv.err || "")}</div>
+      <div class="brow"><button type="submit" class="bpvbtn">保存</button><button type="button" class="bsec bpvcan">やめる</button></div></form>`;
+  } else {
+    const n = v => v == null ? "…" : v.toLocaleString();
+    const rows = pv.list ? (pv.rows === null ? `<p class="note">読み込み中…</p>` : pv.rows.length ? pv.rows.map(u => { const q = profC[u]; return `<button type="button" class="bu" data-uid="${esc(u)}" data-name="${esc((q && q.name) || "")}">${avatar(u, (q && q.name) || "?")}<b>${esc((q && q.name) || "名無し")}</b>${tag(u)}</button>`; }).join("") : `<p class="note">まだいません。</p>`) : "";
+    body = `<div class="bpvh">${big}<div><div class="bpvn">${esc(nm)}</div>${tag(pv.uid)}</div></div>
+      ${p && p.bio ? `<div class="bpvbio">${esc(p.bio)}</div>` : ""}
+      <div class="bpvcnt"><button type="button" class="bpvfg"><b>${n(pv.fg)}</b>フォロー</button><button type="button" class="bpvfr"><b>${n(pv.fr)}</b>フォロワー</button></div>
+      ${me ? `<button type="button" class="bpvbtn on bpved">プロフィールを編集</button>` : `<button type="button" class="bpvbtn${pv.isF ? " on" : ""} bpvfo">${pv.isF ? "フォロー中" : "フォローする"}</button>`}
+      <div class="note berr">${esc(pv.err || "")}</div>
+      ${pv.list ? `<div class="bpvl">${rows}</div>` : ""}`;
+  }
+  pvEl.innerHTML = `<div class="bpvc" role="dialog" aria-modal="true" aria-label="プロフィール"><button type="button" class="bpvx" aria-label="閉じる">×</button>${body}</div>`;
+  pvEl.hidden = false;
+}
+// 画像を正方形に切り抜いて 128px の JPEG にする（Firestore に文字として保存するので小さくする）
+function toIcon(file) {
+  return new Promise((ok, ng) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const S2 = 128, c = document.createElement("canvas"); c.width = c.height = S2;
+      const m = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - m) / 2, sy = (img.naturalHeight - m) / 2;
+      const g = c.getContext("2d"); g.fillStyle = "#28304d"; g.fillRect(0, 0, S2, S2); g.drawImage(img, sx, sy, m, m, 0, 0, S2, S2);
+      URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); ng(new Error("画像を読み込めませんでした")); };
+    img.src = url;
+  });
+}
+async function saveProfile(patch) {
+  const cur0 = profC[user.uid] && profC[user.uid] !== "loading" ? profC[user.uid] : {};
+  const d = { name: (prof && prof.name) || cur0.name || "", ...(cur0.bio ? { bio: cur0.bio } : {}), ...(okIcon(cur0.icon) ? { icon: cur0.icon } : {}), ...patch, ts: fb.fs.serverTimestamp() };
+  for (const k of Object.keys(d)) if (d[k] === null) delete d[k];
+  await fb.fs.setDoc(fb.fs.doc(fb.D, "profiles", user.uid), d);
+  const { ts, ...rest } = d; profC[user.uid] = rest;
+}
+pvEl.addEventListener("click", async e => {
+  const t = e.target;
+  try {
+    if (t === pvEl || t.closest(".bpvx")) { pv = null; pvPaint(); }
+    else if (t.closest(".bpvfo")) {
+      const { fs, D } = fb, ref = fs.doc(D, "follows", user.uid + "_" + pv.uid);
+      if (pv.isF) { await fs.deleteDoc(ref); pv.isF = false; if (pv.fr) pv.fr--; }
+      else { await fs.setDoc(ref, { from: user.uid, to: pv.uid, ts: fs.serverTimestamp() }); pv.isF = true; pv.fr = (pv.fr || 0) + 1; }
+      if (pv.list === "fr") { pv.list = null; await pvList("fr"); } else pvPaint();
+    }
+    else if (t.closest(".bpvfr")) await pvList("fr");
+    else if (t.closest(".bpvfg")) await pvList("fg");
+    else if (t.closest(".bpved")) { pv.edit = true; pv.icon = undefined; pv.err = ""; pvPaint(); }
+    else if (t.closest(".bpvcan")) { pv.edit = false; pv.err = ""; pvPaint(); }
+    else if (t.closest(".bpvrm")) { pv.icon = ""; pvPaint(); }
+    else if (t.closest(".bu")) { const b = t.closest(".bu"); pvOpen(b.dataset.uid, b.dataset.name); }
+  } catch (x) { if (pv) { pv.err = "うまくいきませんでした（" + (x.code || x.message) + "）"; pvPaint(); } }
+});
+pvEl.addEventListener("change", async e => {
+  const f = e.target.closest(".bpvf"); if (!f || !f.files || !f.files[0] || !pv) return;
+  try { const nm = pvEl.querySelector(".bpvnm").value, bi = pvEl.querySelector(".bpvbi").value; pv.icon = await toIcon(f.files[0]); pvPaint(); pvEl.querySelector(".bpvnm").value = nm; pvEl.querySelector(".bpvbi").value = bi; }
+  catch (x) { pv.err = x.message; pvPaint(); }
+});
+pvEl.addEventListener("submit", async e => {
+  e.preventDefault(); if (!pv || !user) return;
+  const nm = pvEl.querySelector(".bpvnm").value.trim().slice(0, 20), bi = pvEl.querySelector(".bpvbi").value.trim().slice(0, 160);
+  if (!nm) { pv.err = "名前を入れてください"; pvPaint(); return; }
+  try {
+    const patch = { name: nm, bio: bi || null };
+    if (pv.icon !== undefined) patch.icon = pv.icon || null;
+    await saveProfile(patch);
+    if (!prof || prof.name !== nm) await saveProf({ name: nm });
+    pv.edit = false; pv.err = ""; pvPaint(); paint();
+  } catch (x) { pv.err = "保存できませんでした（" + (x.code || x.message) + "）"; pvPaint(); }
+});
+addEventListener("keydown", e => { if (e.key === "Escape" && pv) { pv = null; pvPaint(); } });
 window.T16Board = code => { if (code === cur) return; cur = code; err = ""; ta.value = ""; quote = null; reply = null; openR = new Set(); qcache = {}; sub(code); };
 el.addEventListener("click", async e => {
   const t = e.target;
@@ -2458,6 +2627,9 @@ el.addEventListener("click", async e => {
       } catch (x) { if (x.code !== "permission-denied") { done.delete(id); throw x; } }
     }
     else if (t.closest(".bcopy")) { try { await navigator.clipboard.writeText(user.uid); t.textContent = "コピーしました"; } catch (x) { } }
+    else if (t.closest(".bvote")) { const b = t.closest(".bvote"); if (b.disabled) return; b.disabled = true; await vote(b.dataset.id, +b.dataset.v); }
+    else if (t.closest(".bu")) { const b = t.closest(".bu"); await pvOpen(b.dataset.uid, b.dataset.name); }
+    else if (t.closest(".bme-p")) { await pvOpen(user.uid, prof && prof.name); }
     else if (t.closest(".bren")) { editName = true; nin.value = prof.name || ""; paint(); nin.focus(); }
     else if (t.closest(".bblock")) {
       const b = t.closest(".bblock"), bl = blocked(); bl.add(b.dataset.uid);
@@ -2471,7 +2643,7 @@ el.addEventListener("click", async e => {
 });
 nform.addEventListener("submit", async e => {
   e.preventDefault(); const n = nin.value.trim().slice(0, 20); if (!n || !user) return;
-  try { await saveProf({ name: n }); editName = false; err = ""; } catch (x) { err = "保存できませんでした（" + (x.code || x.message) + "）"; }
+  try { await saveProf({ name: n }); editName = false; err = ""; try { await saveProfile({ name: n }); } catch (x) { console.warn("profile", x); } } catch (x) { err = "保存できませんでした（" + (x.code || x.message) + "）"; }
   paint();
 });
 form.addEventListener("submit", async e => {

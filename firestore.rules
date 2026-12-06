@@ -1,6 +1,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // 銘柄コード: 日本株は数字で始まる4文字、米国株はティッカー（BRK.B など）
+    function okCode(code) { return code.matches('^([0-9][0-9A-Z]{3}|[A-Z][A-Z.]{0,5})$'); }
+    // 👍・👎: 自分の票の前後の変化と、書き込みの up / down の変化が一致しているか
+    function votePath(code, id) { return /databases/$(database)/documents/boards/$(code)/posts/$(id)/votes/$(request.auth.uid); }
+    function voteOk(code, id) {
+      let b = exists(votePath(code, id)) ? get(votePath(code, id)).data.v : 0;
+      let a = existsAfter(votePath(code, id)) ? getAfter(votePath(code, id)).data.v : 0;
+      return b != a
+        && request.resource.data.get('up', 0) == resource.data.get('up', 0) + (a == 1 ? 1 : 0) - (b == 1 ? 1 : 0)
+        && request.resource.data.get('down', 0) == resource.data.get('down', 0) + (a == -1 ? 1 : 0) - (b == -1 ? 1 : 0);
+    }
+    function postPath(code, id) { return /databases/$(database)/documents/boards/$(code)/posts/$(id); }
+    function postCountsChanged(code, id) {
+      return getAfter(postPath(code, id)).data.get('up', 0) != get(postPath(code, id)).data.get('up', 0)
+        || getAfter(postPath(code, id)).data.get('down', 0) != get(postPath(code, id)).data.get('down', 0);
+    }
     // 銘柄ごとの書き込み番号のカウンター
     match /boards/{code} {
       allow read: if request.auth != null;
@@ -18,7 +34,7 @@ service cloud.firestore {
     match /boards/{code}/posts/{id} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
-        && code.matches('^[0-9A-Z]{4}$')
+        && okCode(code)
         && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts', 'no', 'q', 'r'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name is string
@@ -34,7 +50,19 @@ service cloud.firestore {
         && (!('q' in request.resource.data) || (request.resource.data.q is int && request.resource.data.q >= 1 && request.resource.data.q < request.resource.data.no))
         && (!('r' in request.resource.data) || (request.resource.data.r is int && request.resource.data.r >= 1 && request.resource.data.r < request.resource.data.no));
       allow delete: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
-      allow update: if false;
+      // 直せるのは 👍・👎 の数だけ（自分の票の変更と同時のときだけ）
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['up', 'down'])
+        && voteOk(code, id);
+    }
+    // 自分の 👍・👎。読めるのは本人だけ。書き込みの数と同時にしか変えられない
+    match /boards/{code}/posts/{id}/votes/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v'])
+        && request.resource.data.v in [1, -1]
+        && postCountsChanged(code, id);
+      allow delete: if request.auth != null && request.auth.uid == uid && postCountsChanged(code, id);
     }
     // 運営者の一覧。誰でも読める（運営バッジ用）。Firebaseの画面からだけ登録できる
     match /admins/{uid} {
@@ -53,6 +81,32 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 20
         && exists(/databases/$(database)/documents/boards/$(request.resource.data.code)/posts/$(request.resource.data.post))
         && request.resource.data.ts == request.time;
+    }
+    // 公開プロフィール（名前・自己紹介・アイコン）。ログインした人が読める。書けるのは本人だけ
+    match /profiles/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'bio', 'icon', 'ts'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 20
+        && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 160))
+        && (!('icon' in request.resource.data) || (request.resource.data.icon is string && request.resource.data.icon.size() <= 40000
+            && request.resource.data.icon.matches('^data:image/(jpeg|webp);base64,[A-Za-z0-9+/=]+$')))
+        && request.resource.data.ts == request.time;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    // フォロー。ID は「フォローする人_される人」。ログインした人が読める（数の表示用）。作る・消すのは本人だけ
+    match /follows/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['from', 'to', 'ts'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to.size() > 0 && request.resource.data.to.size() <= 128
+        && request.resource.data.to != request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.ts == request.time;
+      allow delete: if request.auth != null && resource.data.from == request.auth.uid;
+      allow update: if false;
     }
     // ニックネームとブロック一覧。本人だけが読み書きできる
     match /users/{uid} {
