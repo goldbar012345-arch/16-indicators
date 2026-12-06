@@ -85,7 +85,7 @@ html[lang=en] .rt{margin-left:.35em}
 .ptabs button{position:relative;flex:none;padding:12px 2px 11px;border:0;background:none;color:var(--mute,#9a9fa6);font-weight:500;font-size:16px;cursor:pointer;white-space:nowrap}
 .ptabs button.on{color:var(--ink);font-weight:800}
 .ptabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:#3ecfb2}
-.panes{display:flex;overflow-x:hidden;touch-action:pan-y;scrollbar-width:none;align-items:flex-start;transition:height .2s;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.panes{display:flex;overflow:hidden;overflow:clip;touch-action:pan-y;scrollbar-width:none;align-items:flex-start;transition:height .2s;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .panes::-webkit-scrollbar{display:none}
 .pane{flex:0 0 100%;min-width:0}
 .pane>h3:first-child{margin-top:4px}
@@ -258,10 +258,12 @@ h3{font-size:17px;margin:24px 0 8px;color:var(--acc)}
 .warn{background:var(--upbg);color:var(--up);border-radius:10px;padding:8px 12px;font-size:13px;margin:8px 0}
 details{margin-top:18px;font-size:13px;color:var(--mute)}
 details div{padding:4px 0;border-top:1px solid var(--line)}
-.del{margin-top:22px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;text-align:center}
-.del span{flex-basis:100%}
-.del button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 16px;cursor:pointer}
+.dtop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}.dtop .back{margin-top:0}
+.del{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;text-align:right}
+.del span{flex-basis:100%;font-size:13px}
+.del button{min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 16px;cursor:pointer}
 .del button.danger{border-color:#e5484d;background:#e5484d;color:#fff;font-weight:700}
+#delb{background:transparent;color:#ff6b6f;border-color:rgba(229,72,77,.7);font-size:13px;min-height:36px;padding:0 12px}
 
 /* iOS設定ふうの角丸 */
 .rows{border:0;border-radius:22px;overflow:hidden;background:var(--card)}
@@ -1126,7 +1128,7 @@ function paneSync(i, smooth) {
 function paneBind() {
   const w = $("#panes"); if (!w) return;
   paneSync(S.pane || 0, false);
-  w.addEventListener("scroll", () => { if (w.scrollLeft) w.scrollLeft = 0; }, { passive: true });
+  w.addEventListener("scroll", () => { if (w.scrollLeft) w.scrollLeft = 0; if (w.scrollTop) w.scrollTop = 0; }, { passive: true });
   // 横スワイプでページ切り替え。はっきり横に動かしたときだけ反応し、縦スクロール中は動かない
   let sx = 0, sy = 0, st = 0, mode = "", base = 0;
   w.addEventListener("touchstart", e => {
@@ -1161,14 +1163,14 @@ function detailView(key) {
   const code = it.code, r = code && S.res[code], meta = code && S.meta[code];
   const name = esc(it.name || (meta && meta.name) || it.q);
   const delBox = `<div class="del">${S.confirmDel ? `<span>${name}を一覧から削除しますか？</span><button class="danger" id="delok">削除</button><button id="delno">やめる</button>` : `<button id="delb" class="danger">一覧から削除</button>`}</div>`;
-  if (!r || r.short !== undefined || r.err) return `<div class="msg" id="msg"></div><a class="back" href="#">← 一覧へ</a><div class="dh"><h2>${name}</h2></div>
+  if (!r || r.short !== undefined || r.err) return `<div class="msg" id="msg"></div><div class="dtop"><a class="back" href="#">← 一覧へ</a>${delBox}</div><div class="dh"><h2>${name}</h2></div>
     <div class="empty">${r && r.err ? esc(r.err) : `まだ判定に必要な株価がそろっていません。`}</div>
-    <div class="ref">${updArea(code || "all", "この銘柄を更新", `16指標アプリの${code || it.q}を更新して`)}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}${delBox}`;
+    <div class="ref">${updArea(code || "all", "この銘柄を更新", `16指標アプリの${code || it.q}を更新して`)}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}`;
   const x = r.x, T = x.T, c = x.C[T], pc = x.C[T - 1], ch = c - pc, up = ch >= 0;
   const pcls = r.ov.sc > 0 ? "b" : r.ov.sc < 0 ? "s" : "n";
   const f0 = x.fut[0], f1 = x.fut[24];
   const cloud = f => `${fp(Math.min(f[1], f[2]))}〜${fp(Math.max(f[1], f[2]))}（${f[1] >= f[2] ? "陽雲" : "陰雲"}）`;
-  return `<div class="msg" id="msg"></div><a class="back" href="#">← 一覧へ</a>
+  return `<div class="msg" id="msg"></div><div class="dtop"><a class="back" href="#">← 一覧へ</a>${delBox}</div>
   <div class="dh"><h2>${name}<span class="cd">${esc(code)}${mkt(code)}</span></h2><div><div class="big ${up ? "u" : "d"}">${fp(c)}</div><div class="chg ${up ? "u" : "d"}">${sgn(ch)}（${(ch / pc * 100).toFixed(2)}%）</div></div></div>
   <div class="ref"><span class="note">${r.live ? "途中経過・" : ""}${esc((meta && meta.asof) || fd(x.D[T]) + " 終値")}</span>${updArea(code, "この銘柄を更新", `16指標アプリの${code}を更新して`)}</div>${progInfo() ? progHTML() : `<div class="note">${statusNote()}</div>`}
   ${holeWarn(code)}${r.bad.length ? `<div class="warn">四本値に不整合がある日があります（${r.bad.map(fd).join("、")}）。</div>` : ""}
@@ -1198,7 +1200,7 @@ function detailView(key) {
   <div id="btbox">${btHTML(code)}</div>
   </section><section class="pane">${fundHTML(code, c)}${newsHTML(code)}</section>
   <section class="pane"><div id="boardslot" data-code="${esc(code)}"></div></section></div>
-  ${delBox}${foot()}`;
+  ${foot()}`;
 }
 
 const PER_UI = [
