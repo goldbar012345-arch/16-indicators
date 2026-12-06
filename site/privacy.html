@@ -25,8 +25,6 @@ h1+.mute{margin-top:0}
 <body>
 <main>
 <a class="back" href="./">← Sterling Indicators</a>
-<div class="lang"><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></div>
-
 <section id="ja">
 <h1>プライバシーポリシー</h1>
 <p class="mute">Sterling Indicators（以下「本アプリ」）／制定日：2026年12月6日</p>
@@ -157,7 +155,6 @@ h1+.mute{margin-top:0}
   document.getElementById(l === "en" ? "ja" : "en").hidden = true;
   document.documentElement.lang = l;
   document.title = (l === "en" ? "Privacy Policy" : "プライバシーポリシー") + " - Sterling Indicators";
-  for (const a of document.querySelectorAll(".lang a")) a.classList.toggle("on", a.dataset.l === l);
 })();
 </script>
 </body>
