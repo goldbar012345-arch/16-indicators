@@ -1,4 +1,4 @@
-# Kaus Signal（公開版・旧名 16 Indicators）
+# Sterling Indicators（公開版・旧名 16 Indicators）
 
 日本株を16のテクニカル指標で「買い・売り・中立」に判定するページです。ログイン不要で、誰でもリンクから使えます。
 
