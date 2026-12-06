@@ -69,11 +69,17 @@ jobs:
       - name: ログインの中継ファイルを置く（Firebaseの /__/auth/ を自分のサイトにも置く）
         run: |
           set -e
-          for f in __/auth/handler __/auth/handler.js __/auth/experiments.js __/auth/iframe __/auth/iframe.js __/firebase/init.json; do
-            mkdir -p "_site/$(dirname "$f")"
-            curl -fsSL --retry 3 -o "_site/$f" "https://indicators-85aa5.firebaseapp.com/$f"
+          mkdir -p _site/__/auth _site/__/firebase
+          for f in handler handler.js experiments.js iframe iframe.js links links.js; do
+            code=$(curl -sSL --retry 3 -o "_site/__/auth/$f" -w "%{http_code}" "https://indicators-85aa5.firebaseapp.com/__/auth/$f" || true)
+            echo "$f $code"; [ "$code" = 200 ] || rm -f "_site/__/auth/$f"
           done
-          ls -la _site/__/auth _site/__/firebase
+          test -s _site/__/auth/handler && test -s _site/__/auth/handler.js
+          code=$(curl -sSL -o _site/__/firebase/init.json -w "%{http_code}" "https://indicators-85aa5.firebaseapp.com/__/firebase/init.json" || true)
+          echo "init.json $code"
+          if [ "$code" != 200 ]; then
+            printf '%s' '{"apiKey":"AIzaSyBJy_h8zdA0n7WI11-00DaGaXY4EFDwq2w","authDomain":"indicators-85aa5.firebaseapp.com","projectId":"indicators-85aa5"}' > _site/__/firebase/init.json
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
