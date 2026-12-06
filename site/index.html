@@ -181,7 +181,7 @@ html[lang=en] .rt{margin-left:.35em}
 .sw.open .card{transform:translateX(-88px)}
 .rows .sw.drag{z-index:2;transition:none;box-shadow:0 10px 28px rgba(0,0,0,.6)}
 .rows .sw.drag .card{background:#2c2e33}
-.nm{font-weight:700;font-size:17px;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.nm.n2{font-size:15px}.nm.n3{font-size:14px}.nm.n4{font-size:13px}.nmw{min-width:0}.nmw>div{min-width:0}
+.nm{font-weight:700;font-size:17px;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.nm.n2{font-size:15px}.nm.n3{font-size:14px}.nm.n4{font-size:13px}.nmw{min-width:0}.nwc{white-space:nowrap}.nmw>div{min-width:0}
 .nmw{display:flex;align-items:center;gap:10px}
 .logo{width:38px;height:38px;border-radius:50%;background:#fff;flex:none;display:grid;place-items:center;overflow:hidden;color:#2a2c30;font-weight:700;font-size:16px;line-height:1}
 .logo img{width:70%;height:70%;object-fit:contain}
@@ -908,6 +908,16 @@ async function addPick(code) {
 const MKL = { P: "東P", S: "東S", G: "東G", T: "TPM", E: "ETF", R: "REIT" };
 const mkLabel = m => MKL[m] || ("東" + (m || ""));
 // 長い銘柄名は文字を小さくし、「・」や空白のところで折り返す
+// 銘柄名を「語のかたまり」ごとに分けて、かたまりの途中では改行しないようにする（例: キオクシア｜ホールディングス）
+const NM_WORDS = /(?=(ホールディングス|ホールディング|グループ|フィナンシャル|コーポレーション|インターナショナル|テクノロジーズ|テクノロジー|エンジニアリング|システムズ|ソリューションズ|ソリューション|ジャパン|エレクトロニクス|パートナーズ|マネジメント|マネージメント|サービシーズ|サービス|ネットワークス|コミュニケーションズ|インダストリーズ|エンタテインメント|エンターテインメント|ファーマシー|ファーマ|ヘルスケア|ホールセール|リテイリング|ストアーズ|インベストメント|キャピタル|ファイナンス|アンド|上場投信|投資法人|連動型))/gu;
+function nmHTML(n) {
+  const s = String(n || "").normalize("NFKC").replace(/<[^>]*>/g, "");
+  const marked = s.replace(NM_WORDS, "\u0001")
+    .replace(/([・\s])/gu, "$1\u0001")
+    .replace(/(\p{Script=Han})(?=[\p{Script=Katakana}ー])/gu, "$1\u0001")
+    .replace(/([\p{Script=Katakana}ー])(?=\p{Script=Han})/gu, "$1\u0001");
+  return marked.split("\u0001").filter(Boolean).map(c => [...c].length <= 12 ? `<span class="nwc">${esc(c)}</span>` : esc(c)).join("");
+}
 const nmCls = n => { const l = [...String(n || "").normalize("NFKC").replace(/<[^>]*>/g, "")].length; return l > 22 ? "n4" : l > 16 ? "n3" : l > 11 ? "n2" : ""; };
 const secOf = c => (c && S.meta[c] && S.meta[c].sector) || (c && S.lmap && (S.lmap.get(c) || [])[3]) || "";
 const sizeOf = c => S.hasMcap ? capOf(c) : ((c && S.meta[c] && +S.meta[c].tv) || 0);
@@ -952,7 +962,7 @@ function cardHTML(it) {
   const code = it.code, r = code && S.res[code], meta = code && S.meta[code];
   const nm0 = it.name || (meta && meta.name) || it.q, name = esc(nm0);
   const lg = code && S.logos && S.logos[code] ? `<img src="logo/${esc(code)}.${esc(S.logos[code])}" alt="" loading="lazy">` : esc(String(nm0 || "?").replace(/^(株式会社|\(株\))/, "").slice(0, 1));
-  const head = `<div class="r1"><div class="nmw"><span class="logo" aria-hidden="true">${lg}</span><div><div class="nm ${nmCls(nm0 || name)}">${esc(String(nm0).normalize("NFKC"))}</div><div class="cd">${esc(code || "")}${code ? mkt(code) : ""}</div></div></div>`;
+  const head = `<div class="r1"><div class="nmw"><span class="logo" aria-hidden="true">${lg}</span><div><div class="nm ${nmCls(nm0 || name)}">${nmHTML(nm0)}</div><div class="cd">${esc(code || "")}${code ? mkt(code) : ""}</div></div></div>`;
   if (!r || r.short !== undefined || r.err) {
     const why = r && r.err ? "計算できませんでした：" + esc(r.err) : r && r.short ? `データ${r.short}日分（90日分そろうと判定します）` : (S.loaded && !S.meta[code] ? "まだ対応していない銘柄です" : "読み込み中…");
     return `<div class="card" role="link" tabindex="0" data-h="s${esc(code || it.id)}">${head}</div><div class="pend">${why}</div></div>`;
@@ -1251,7 +1261,7 @@ function detailView(key) {
   const f0 = x.fut[0], f1 = x.fut[24];
   const cloud = f => `${fp(Math.min(f[1], f[2]))}〜${fp(Math.max(f[1], f[2]))}（${f[1] >= f[2] ? "陽雲" : "陰雲"}）`;
   return `<div class="msg" id="msg"></div><div class="dtop"><a class="back" href="#">← 一覧へ</a>${delBox}</div>
-  <div class="dh"><h2><span class="dn ${nmCls(name)}">${String(name).normalize("NFKC")}</span><span class="cd">${esc(code)}${mkt(code)}</span></h2><div><div class="big ${up ? "u" : "d"}">${fp(c)}</div><div class="chg ${up ? "u" : "d"}">${sgn(ch)}（${(ch / pc * 100).toFixed(2)}%）</div></div></div>
+  <div class="dh"><h2><span class="dn ${nmCls(name)}">${nmHTML(name)}</span><span class="cd">${esc(code)}${mkt(code)}</span></h2><div><div class="big ${up ? "u" : "d"}">${fp(c)}</div><div class="chg ${up ? "u" : "d"}">${sgn(ch)}（${(ch / pc * 100).toFixed(2)}%）</div></div></div>
   <div class="ref"><span class="note">${r.live ? "途中経過・" : ""}${esc((meta && meta.asof) || fd(x.D[T]) + " 終値")}</span>${updArea(code, "この銘柄を更新", `16指標アプリの${code}を更新して`)}</div>${progInfo() ? progHTML() : `<div class="note">${statusNote()}</div>`}
   ${holeWarn(code)}${r.bad.length ? `<div class="warn">四本値に不整合がある日があります（${r.bad.map(fd).join("、")}）。</div>` : ""}
   <div class="sum"><span class="lbl">${esc(r.ov.label)}</span><span class="pill ${pcls}">スコア ${r.ov.sc > 0 ? "+" : ""}${r.ov.sc}</span><span class="note">買い${r.ov.b}・売り${r.ov.s}・中立${r.ov.n}</span></div>
@@ -1798,7 +1808,7 @@ function render() {
   }
   else { v.innerHTML = wide ? `<div class="narrow">${listView()}</div>` : listView(); if ($("#q")) { $("#q").value = qv; if ($("#qx")) $("#qx").hidden = !qv; if (focusQ) $("#q").focus(); } }
   if (bd) { const sl = $("#boardslot"); if (sl) { sl.appendChild(bd); bd.hidden = false; window.T16Board && window.T16Board(sl.dataset.code); } else bd.hidden = true; }
-  paintLed();
+  paintLed(); fitNames();
 }
 
 const delMsg = (it, k) => { const nm = (it && (it.name || (it.code && S.meta[it.code] && S.meta[it.code].name) || it.q)) || k, c = (it && it.code) || ""; return `注 : ${nm}${c && c !== nm ? `(${c})` : ""}を削除しました。`; };
@@ -1829,6 +1839,14 @@ function goldDots() {
     if (ex > 0) g.style.setProperty("--cut", Math.max(1, base - ex - top - em * .06).toFixed(1) + "px");
   }
 }
+// 2行に収まらない銘柄名は、収まるまで文字を少しずつ小さくする
+function fitNames() {
+  for (const el of document.querySelectorAll(".nm")) {
+    el.style.fontSize = ""; let fs = parseFloat(getComputedStyle(el).fontSize) || 17;
+    while (el.scrollHeight > el.clientHeight + 1 && fs > 11) { fs -= 1; el.style.fontSize = fs + "px"; }
+  }
+}
+addEventListener("resize", fitNames); if (document.fonts) document.fonts.ready.then(fitNames);
 goldDots(); if (document.fonts) document.fonts.ready.then(goldDots); addEventListener("resize", goldDots);
 // アカウントに保存された一覧で置き換える（クラウド→端末。クラウドへは書き戻さない）
 // 旧URLの転送ページから、端末に保存していた登録銘柄・設定を引き継ぐ（#import=…）。この端末にまだ何も無いときだけ
