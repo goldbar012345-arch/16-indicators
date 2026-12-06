@@ -214,6 +214,7 @@ h3{font-size:17px;margin:24px 0 8px;color:var(--acc)}
 .lv h4{margin:0 0 4px;font-size:13px}
 .lv .r h4{color:var(--up)}.lv .s h4{color:var(--dn)}
 .note{font-size:13px;color:var(--mute)}
+.nlinks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 14px}.nlinks a{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;text-decoration:none;color:inherit;font-weight:600;font-size:14px}.nlinks a span{color:var(--mute)}
 .warn{background:var(--upbg);color:var(--up);border-radius:10px;padding:8px 12px;font-size:13px;margin:8px 0}
 details{margin-top:18px;font-size:13px;color:var(--mute)}
 details div{padding:4px 0;border-top:1px solid var(--line)}
@@ -774,9 +775,15 @@ function fundHTML(code, price) {
 Object.assign(window.T16DYN = window.T16DYN || {}, { "ファンダメンタル": "Fundamentals", "業績（通期・億円）": "Annual results (¥100M)", "四半期（3か月ごと・億円）": "Quarterly results (¥100M)",
   "決算期": "Period", "売上高": "Revenue", "営業利益": "Op. income", "純利益": "Net income", "利益率": "Op. margin", "PER（実績）": "P/E (actual)", "PER（予想）": "P/E (forecast)",
   "PBR": "P/B", "配当利回り": "Div. yield", "自己資本比率": "Equity ratio", "EPS（実績）": "EPS (actual)", "1株配当": "Dividend/share", "時価総額": "Market cap", "赤字": "Loss",
-  "読み込み中…": "Loading…", "決算データはまだありません。": "No financial data yet.",
+  "読み込み中…": "Loading…", "ニュース": "News", "株探": "Kabutan", "日経": "Nikkei", "みんかぶ": "Minkabu", "決算データはまだありません。": "No financial data yet.",
   "出典：Yahoo!ファイナンスの決算データ（毎週更新）。PER・PBR・配当利回りは現在値から計算しています。": "Source: Yahoo! Finance financial data (updated weekly). P/E, P/B and yield are computed from the current price." });
 
+function newsHTML(code) {
+  if (!code) return "";
+  const L = [["株探", `https://kabutan.jp/stock/news?code=${code}`], ["Yahoo!", `https://finance.yahoo.co.jp/quote/${code}.T/news`],
+    ["日経", `https://www.nikkei.com/nkd/company/news/?scode=${code}`], ["みんかぶ", `https://minkabu.jp/stock/${code}/news`]];
+  return `<h3 style="margin-top:18px">ニュース</h3><div class="nlinks">${L.map(([k, u]) => `<a href="${u}" target="_blank" rel="noopener">${k}<span>↗</span></a>`).join("")}</div>`;
+}
 const PANES = ["チャート", "テクニカル", "ファンダ", "掲示板"];
 Object.assign(window.T16DYN = window.T16DYN || {}, { "チャート": "Chart", "テクニカル": "Technical", "ファンダ": "Fundamentals" });
 function paneFit() {
@@ -837,7 +844,7 @@ function detailView(key) {
   <h3>一目均衡表　これからの雲</h3>
   <div class="kv"><div><span>${fd(f0[0])}</span><span>${cloud(f0)}</span></div><div><span>${fd(f1[0])}</span><span>${cloud(f1)}</span></div>
   <div><span>雲のねじれ</span><span>${x.twist.map(fd).join("、") || "なし"}</span></div></div>
-  </section><section class="pane">${fundHTML(code, c)}</section>
+  </section><section class="pane">${fundHTML(code, c)}${newsHTML(code)}</section>
   <section class="pane"><div id="boardslot" data-code="${esc(code)}"></div></section></div>
   ${delBox}${foot()}`;
 }
