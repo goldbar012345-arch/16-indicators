@@ -1099,6 +1099,8 @@ function paneFit() {
   const w = $("#panes"); if (!w) return;
   const p = w.children[S.pane || 0]; if (p) w.style.height = p.offsetHeight + "px";
 }
+// ページの横位置は transform だけで動かす（scrollLeft はブラウザが勝手に変えることがあるので使わない）
+function paneX(w, x) { w._x = x; for (const c of w.children) c.style.transform = x ? `translate3d(${-x}px,0,0)` : ""; }
 function paneSync(i, smooth) {
   const w = $("#panes"); if (!w) return;
   S.pane = i;
@@ -1106,16 +1108,15 @@ function paneSync(i, smooth) {
   // タブのバーは指では動かせない。選んだタブが見えるように自動で寄せる
   const ob = document.querySelector(".ptabs button.on"), tb = ob && ob.parentElement;
   if (tb) { const to = Math.max(0, Math.min(tb.scrollWidth - tb.clientWidth, ob.offsetLeft - (tb.clientWidth - ob.offsetWidth) / 2)); tb.scrollLeft = to; }
-  if (smooth !== null) {
-    const to = i * w.clientWidth; cancelAnimationFrame(w._raf);
-    if (!smooth) w.scrollLeft = to;
-    else { const from = w.scrollLeft, t0 = performance.now(); const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - Math.pow(1 - k, 3); w.scrollLeft = from + (to - from) * e; if (k < 1) w._raf = requestAnimationFrame(step); else w.scrollLeft = to; }; w._raf = requestAnimationFrame(step); }
-  }
+  const to = i * w.clientWidth; cancelAnimationFrame(w._raf);
+  if (!smooth) paneX(w, to);
+  else { const from = w._x || 0, t0 = performance.now(); const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - Math.pow(1 - k, 3); paneX(w, from + (to - from) * e); if (k < 1) w._raf = requestAnimationFrame(step); else paneX(w, to); }; w._raf = requestAnimationFrame(step); }
   paneFit();
 }
 function paneBind() {
   const w = $("#panes"); if (!w) return;
   paneSync(S.pane || 0, false);
+  w.addEventListener("scroll", () => { if (w.scrollLeft) w.scrollLeft = 0; }, { passive: true });
   // 横スワイプでページ切り替え。はっきり横に動かしたときだけ反応し、縦スクロール中は動かない
   let sx = 0, sy = 0, st = 0, mode = "", base = 0;
   w.addEventListener("touchstart", e => {
@@ -1129,10 +1130,10 @@ function paneBind() {
     if (!mode) { if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return; mode = Math.abs(dx) > Math.abs(dy) * 2 ? "h" : "v"; if (mode === "v") return; }
     const max = (w.children.length - 1) * w.clientWidth;
     let x = base - dx; if (x < 0) x = x / 3; if (x > max) x = max + (x - max) / 3;
-    w.scrollLeft = x;
+    paneX(w, x);
   }, { passive: true });
   const end = e => {
-    if (mode !== "h") { mode = ""; if (Math.abs(w.scrollLeft - (S.pane || 0) * w.clientWidth) > 1) paneSync(S.pane || 0, true); return; }
+    if (mode !== "h") { mode = ""; return; }
     const dx = (e.changedTouches[0] || {}).clientX - sx, fast = Math.abs(dx) / Math.max(1, Date.now() - st) > 0.5;
     let i = S.pane || 0; if (dx < -w.clientWidth * 0.25 || (fast && dx < -30)) i++; else if (dx > w.clientWidth * 0.25 || (fast && dx > 30)) i--;
     i = Math.max(0, Math.min(w.children.length - 1, i)); mode = "";
