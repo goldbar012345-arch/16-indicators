@@ -290,6 +290,8 @@ details div{padding:4px 0;border-top:1px solid var(--line)}
 
 /* 長押しで取り出したバーも角丸に */
 .rows .sw.drag{border-radius:18px;overflow:hidden}
+.rows img{-webkit-user-drag:none;user-drag:none}
+.rows .sw.drag,.rows .sw.drag *{cursor:grabbing}
 .rows .sw.drag .card{border-radius:18px;border-bottom:0}
 
 /* 言語切り替え */
@@ -1948,6 +1950,8 @@ document.addEventListener("click", ev => { const c = ev.target.closest(".card[da
 document.addEventListener("keydown", ev => { const c = ev.target.closest && ev.target.closest(".card[data-h]"); if (c && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); location.hash = c.dataset.h; } });
 document.addEventListener("selectstart", ev => { if (ev.target.closest && ev.target.closest(".rows")) ev.preventDefault(); });
 document.addEventListener("pointercancel", lpEnd);
+// PCのマウスでも長押しで並び替えできるように、ロゴ画像などのブラウザ標準のドラッグを止める
+document.addEventListener("dragstart", ev => { if (ev.target.closest && ev.target.closest(".rows")) ev.preventDefault(); });
 document.addEventListener("click", ev => {
   const ow = document.querySelector(".sw.open");
   if (ow && !LP.just && !ev.target.closest(".swdel")) { ev.preventDefault(); ev.stopPropagation(); ow.classList.remove("open"); S.openK = null; return; }
