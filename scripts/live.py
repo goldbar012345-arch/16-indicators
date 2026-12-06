@@ -5,6 +5,7 @@ usage: python3 scripts/live.py END_HHMM   (JST; stops at that time)"""
 import json, os, subprocess, sys, time, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_all import ROOT
+from sym import sym, code_of, is_us
 import http.cookiejar, urllib.request, urllib.parse
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
@@ -30,7 +31,7 @@ def r2(x):
 def quotes(op, crumb, codes):
     out = {}
     for i in range(0, len(codes), 150):
-        syms = ",".join(c + ".T" for c in codes[i:i + 150])
+        syms = ",".join(sym(c) for c in codes[i:i + 150])
         url = f"https://query1.finance.yahoo.com/v7/finance/quote?fields={FIELDS}&symbols={syms}&crumb={urllib.parse.quote(crumb)}"
         res = json.load(op.open(url, timeout=30))["quoteResponse"]["result"]
         for x in res:
@@ -41,7 +42,7 @@ def quotes(op, crumb, codes):
                 continue
             if None in v[:5] or not v[1]:
                 continue
-            out[x["symbol"][:-2]] = [int(v[0])] + [r2(float(a)) for a in v[1:5]] + [int(v[5])]
+            out[code_of(x["symbol"])] = [int(v[0])] + [r2(float(a)) for a in v[1:5]] + [int(v[5])]
         time.sleep(0.3)
     return out
 
@@ -52,7 +53,9 @@ def git(*a, cwd):
 
 def main():
     end = sys.argv[1] if len(sys.argv) > 1 else "1535"
+    # 米国株は東京の取引時間と重ならないので、場中の速報は日本の銘柄だけ
     codes = [x[0] for x in json.load(open(os.path.join(ROOT, "site", "stocks.json"), encoding="utf-8"))]
+    codes = [c for c in codes if not is_us(c)]
     wt = os.path.join(ROOT, "_live")
     os.makedirs(wt, exist_ok=True)
     git("init", "-q", "-b", "live", cwd=wt)

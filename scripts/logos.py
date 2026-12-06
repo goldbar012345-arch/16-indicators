@@ -38,7 +38,7 @@ def main():
         def prof(code):
             for attempt in range(3):
                 try:
-                    url = f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{code}.T?modules=assetProfile&crumb={urllib.parse.quote(crumb)}"
+                    url = f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{__import__("sym").sym(code)}?modules=assetProfile&crumb={urllib.parse.quote(crumb)}"
                     j = json.load(op.open(url, timeout=20))
                     w = (((j.get("quoteSummary") or {}).get("result") or [{}])[0].get("assetProfile") or {}).get("website") or ""
                     host = urllib.parse.urlparse(w if "://" in w else "https://" + w).hostname or "" if w else ""

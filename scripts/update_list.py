@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""Refresh site/stocks.json from JPX's monthly list of listed issues (TSE Prime/Standard/Growth, TOKYO PRO Market, ETF/ETN and REIT/infrastructure funds).
-Rows: [code, name, P|S|G|T|E|R, sector33]."""
+"""Refresh site/stocks.json.
+ - JPX's monthly list of listed issues (TSE Prime/Standard/Growth, TOKYO PRO Market, ETF/ETN and REIT/infrastructure funds)
+ - 札証・福証の単独上場銘柄（各取引所の「単独上場会社」ページ）
+ - 米国株: S&P 500 構成銘柄（Wikipedia）と主要ETF。日本語名は Wikidata から
+Rows: [code, name, P|S|G|T|E|R|H|F|U, sector].
+名証単独の銘柄は株価データ（Yahoo Finance）が無いので入れていない。"""
 import io, json, os, re, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -51,13 +55,122 @@ def main():
     if len(rows) < 3000:
         raise SystemExit(f"too few rows: {len(rows)}")
     print("markets:", mk)
-    rows.sort(key=lambda x: x[0])
     p = os.path.join(ROOT, "site", "stocks.json")
-    old = {x[0] for x in json.load(open(p, encoding="utf-8"))}
+    prev = json.load(open(p, encoding="utf-8"))
+    have = {x[0] for x in rows}
+    for mk, fn in (("H", sapporo), ("F", fukuoka), ("U", us)):
+        try:
+            got = [x for x in fn() if x[0] not in have]
+            print(mk, len(got))
+            if mk != "U" and not got or mk == "U" and len(got) < 400:
+                raise RuntimeError("too few rows")
+        except Exception as e:
+            got = [x for x in prev if x[2] == mk]
+            print(mk, "failed, keeping previous:", e, len(got))
+        rows += got; have |= {x[0] for x in got}
+    rows.sort(key=lambda x: x[0])
+    old = {x[0] for x in prev}
     new = {x[0] for x in rows}
     print("stocks:", len(rows), "added:", len(new - old), "removed:", len(old - new))
     with open(p, "w", encoding="utf-8") as f:
         json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
+
+
+UA = {"User-Agent": "Mozilla/5.0"}
+
+
+def get(url, timeout=60):
+    return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout).read().decode("utf-8", "ignore")
+
+
+def clean(n):
+    import html, unicodedata
+    n = unicodedata.normalize("NFKC", html.unescape(n)).strip()
+    return re.sub(r"^(株式会社|\(株\))\s*|\s*(株式会社|\(株\))$", "", n).strip()
+
+
+def sapporo():
+    s = get("https://www.sse.or.jp/tandoku")
+    a = s.find("単独上場会社 - 本則市場"); b = s.find("重複上場会社", a)
+    part = s[a:b] if a >= 0 and b > a else ""
+    out = []
+    for code, name in re.findall(r'<dt>\s*([0-9][0-9A-Z]{3})\s*</dt>\s*<dd>.*?alt="([^"]+)"', part, re.S):
+        if code != "0000":
+            out.append([code, clean(name), "H", ""])
+    return out
+
+
+def fukuoka():
+    s = get("https://www.fse.or.jp/market-info/single-listings/")
+    out = []
+    for blk in s.split("<th>業種</th>")[1:]:
+        sec = re.search(r"<td[^>]*>([^<]*)</td>", blk)
+        code = re.search(r"<th>コード</th>\s*<td[^>]*>\s*([0-9][0-9A-Z]{3})\s*</td>", blk)
+        name = re.search(r'alt="([^"]+)"', blk)
+        if code and name:
+            out.append([code.group(1), clean(name.group(1)), "F", sec.group(1).strip() if sec else ""])
+    return out
+
+
+GICS = {"Information Technology": "情報技術", "Health Care": "ヘルスケア", "Financials": "金融", "Consumer Discretionary": "一般消費財",
+        "Communication Services": "コミュニケーション", "Industrials": "資本財", "Consumer Staples": "生活必需品", "Energy": "エネルギー",
+        "Utilities": "公益", "Real Estate": "不動産", "Materials": "素材"}
+# よく使われる米国ETFと、S&P 500 に入っていない有名な銘柄
+US_EXTRA = [("SPY", "SPDR S&P 500 ETF"), ("VOO", "バンガード S&P 500 ETF"), ("IVV", "iシェアーズ S&P 500 ETF"), ("VTI", "バンガード トータル・ストック・マーケットETF"),
+            ("VT", "バンガード トータル・ワールド・ストックETF"), ("QQQ", "インベスコ QQQ（ナスダック100）"), ("QQQM", "インベスコ ナスダック100 ETF"),
+            ("DIA", "SPDR ダウ工業株平均ETF"), ("IWM", "iシェアーズ ラッセル2000 ETF"), ("VYM", "バンガード 米国高配当株式ETF"), ("HDV", "iシェアーズ コア米国高配当株ETF"),
+            ("SPYD", "SPDR ポートフォリオS&P500高配当株式ETF"), ("SCHD", "シュワブ 米国配当株式ETF"), ("VGT", "バンガード 米国情報技術セクターETF"),
+            ("XLK", "テクノロジー・セレクト・セクターSPDR"), ("XLF", "金融セレクト・セクターSPDR"), ("XLE", "エネルギー・セレクト・セクターSPDR"),
+            ("SOXX", "iシェアーズ 半導体ETF"), ("SMH", "ヴァンエック 半導体ETF"), ("SOXL", "ディレクシオン 半導体ブル3倍ETF"), ("TQQQ", "プロシェアーズ ウルトラプロQQQ"),
+            ("TLT", "iシェアーズ 米国国債20年超ETF"), ("AGG", "iシェアーズ コア米国総合債券ETF"), ("GLD", "SPDR ゴールド・シェア"), ("SLV", "iシェアーズ シルバー・トラスト"),
+            ("EEM", "iシェアーズ MSCI エマージング・マーケットETF"), ("VWO", "バンガード FTSE エマージング・マーケッツETF"), ("EFA", "iシェアーズ MSCI EAFE ETF"),
+            ("ASML", "ASML"), ("ARM", "アーム・ホールディングス"), ("TSM", "TSMC（台湾積体電路製造）"), ("MELI", "メルカドリブレ"), ("SHOP", "ショッピファイ"),
+            ("PDD", "PDDホールディングス"), ("BABA", "アリババ・グループ"), ("NVO", "ノボ ノルディスク"), ("SNOW", "スノーフレイク"), ("RIVN", "リビアン"),
+            ("SOFI", "ソーファイ・テクノロジーズ"), ("HOOD", "ロビンフッド"), ("COIN", "コインベース"), ("MSTR", "ストラテジー"), ("RKLB", "ロケット・ラボ"),
+            ("IONQ", "イオンキュー"), ("SOUN", "サウンドハウンドAI"), ("ASTS", "ASTスペースモバイル")]
+
+
+def ja_names():
+    """Japanese labels for NYSE/NASDAQ tickers from Wikidata (P414 stock exchange + P249 ticker)."""
+    q = """SELECT ?t ?l WHERE { VALUES ?ex { wd:Q13677 wd:Q82059 } ?i p:P414 ?st . ?st ps:P414 ?ex ; pq:P249 ?t .
+           ?i rdfs:label ?l . FILTER(LANG(?l) = "ja") }"""
+    try:
+        url = "https://query.wikidata.org/sparql?format=json&query=" + urllib.parse.quote(q)
+        req = urllib.request.Request(url, headers={"User-Agent": "SterlingIndicators/1.0 (stock list builder)", "Accept": "application/sparql-results+json"})
+        res = json.load(urllib.request.urlopen(req, timeout=120))["results"]["bindings"]
+        out = {}
+        for b in res:
+            t = b["t"]["value"].strip().upper(); l = b["l"]["value"].strip()
+            if t and l and re.search(r"[ぁ-んァ-ヶ一-龯]", l):
+                out.setdefault(t, l)
+        print("ja names from Wikidata:", len(out))
+        return out
+    except Exception as e:
+        print("wikidata failed:", e)
+        return {}
+
+
+def us():
+    raw = get("https://en.wikipedia.org/w/index.php?title=List_of_S%26P_500_companies&action=raw")
+    tab = raw[raw.find('id="constituents"'):]
+    tab = tab[: tab.find("|}")]
+    ja = ja_names()
+    out = []
+    for blk in tab.split("\n|-")[1:]:
+        cells = [c.strip() for c in re.split(r"\n\|\|?", blk) if c.strip()]
+        if len(cells) < 3:
+            continue
+        m = re.search(r"\{\{\s*(?:Nyse|Nasdaq|NYSE|NASDAQ|Cboe|BATS)\w*\s*\|\s*([A-Z.\-]+)", cells[0], re.I)
+        if not m:
+            continue
+        t = m.group(1).upper()
+        en = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", cells[1]).strip()
+        out.append([t, ja.get(t) or ja.get(t.replace(".", "-")) or en, "U", GICS.get(cells[2].strip(), "")])
+    have = {x[0] for x in out}
+    for t, n in US_EXTRA:
+        if t not in have:
+            out.append([t, n, "U", "ETF" if "ETF" in n or t in ("GLD", "SLV", "TQQQ", "SPY", "XLK", "XLF", "XLE") else ""])
+    return out
 
 
 if __name__ == "__main__":

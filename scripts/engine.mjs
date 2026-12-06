@@ -13,10 +13,10 @@ export function loadT16() {
 }
 export function dec(a) {
   if (!a || Array.isArray(a)) return a || [];
-  const out = [], t = a.t, p = a.p, v = a.v, vs = a.vs || 1; let tt = 0, pc = 0;
+  const out = [], t = a.t, p = a.p, v = a.v, vs = a.vs || 1, k = a.k || 10; let tt = 0, pc = 0;
   for (let i = 0; i < t.length; i++) {
     tt += t[i]; const c = pc + p[i * 4], o = pc + p[i * 4 + 1], h = Math.max(o, c) + p[i * 4 + 2], l = Math.min(o, c) - p[i * 4 + 3];
-    out.push([tt * 60, o / 10, h / 10, l / 10, c / 10, v[i] * vs]); pc = c;
+    out.push([tt * 60, o / k, h / k, l / k, c / k, v[i] * vs]); pc = c;
   }
   return out;
 }

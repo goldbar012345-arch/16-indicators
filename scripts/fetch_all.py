@@ -5,6 +5,7 @@ import json, os, sys, time, datetime, threading, urllib.request, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build import fix
 from codec import enc
+from sym import sym, code_of, rnd, is_us
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,7 +31,7 @@ def fetch(code, iv="1d", rg="2y"):
             time.sleep(wait)
         h = "query1" if attempt % 2 == 0 else "query2"
         q = f"period1=0&period2={int(time.time())}" if rg == "max" else f"range={rg}"
-        url = f"https://{h}.finance.yahoo.com/v8/finance/chart/{code}.T?{q}&interval={iv}"
+        url = f"https://{h}.finance.yahoo.com/v8/finance/chart/{sym(code)}?{q}&interval={iv}"
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=30) as r:
@@ -46,7 +47,7 @@ def fetch(code, iv="1d", rg="2y"):
                     continue
                 if not (v[1] >= max(v[0], v[3]) - 1e-6 and v[2] <= min(v[0], v[3]) + 1e-6):
                     continue
-                rows.append([t, r2(v[0]), r2(v[1]), r2(v[2]), r2(v[3]), int(v[4] or 0)])
+                rows.append([t, rnd(code, v[0]), rnd(code, v[1]), rnd(code, v[2]), rnd(code, v[3]), int(v[4] or 0)])
             return rows
         except urllib.error.HTTPError as e:
             if e.code == 404:
@@ -58,6 +59,18 @@ def fetch(code, iv="1d", rg="2y"):
         except Exception:
             time.sleep(2 * (attempt + 1))
     return None
+
+
+def fetch_fx():
+    try:
+        url = "https://query1.finance.yahoo.com/v8/finance/chart/JPY=X?range=5d&interval=1d"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            cl = [x for x in json.load(r)["chart"]["result"][0]["indicators"]["quote"][0]["close"] if x]
+        return round(cl[-1], 2) if cl else None
+    except Exception as e:
+        print("fx failed:", e)
+        return None
 
 
 def market_caps(codes):
@@ -74,14 +87,14 @@ def market_caps(codes):
         crumb = op.open("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=20).read().decode().strip()
         out = {}
         for i in range(0, len(codes), 150):
-            syms = ",".join(c + ".T" for c in codes[i:i + 150])
+            syms = ",".join(sym(c) for c in codes[i:i + 150])
             url = f"https://query1.finance.yahoo.com/v7/finance/quote?fields=marketCap&symbols={syms}&crumb={urllib.parse.quote(crumb)}"
             for attempt in range(3):
                 try:
                     res = json.load(op.open(url, timeout=30))["quoteResponse"]["result"]
                     for x in res:
                         if x.get("marketCap"):
-                            out[x["symbol"][:-2]] = int(x["marketCap"])
+                            out[code_of(x["symbol"])] = int(x["marketCap"])
                     break
                 except Exception as e:
                     print("  mcap retry", i, e); time.sleep(3 * (attempt + 1))
@@ -104,6 +117,15 @@ def main():
             break
         time.sleep(30 * (attempt + 1))
     print("market caps:", len(mcap))
+    # 米国株の時価総額・売買代金はドル建てなので、円に直して日本株と並べられるようにする
+    fx = 0
+    if any(is_us(c) for c in codes):
+        r = fetch_fx()
+        fx = r or 150.0
+        print("USDJPY:", fx)
+        for c in list(mcap):
+            if is_us(c):
+                mcap[c] = int(mcap[c] * fx)
     miss = []; last = [0]; t0 = time.time(); tv = {}
 
     def job(code):
@@ -112,11 +134,12 @@ def main():
             o[iv] = fetch(code, iv, rg) or []
             if iv == "1d" and not o[iv]:
                 miss.append(code); return
-        fix(o)
+        if not is_us(code):
+            fix(o)  # 寄り・引けの板寄せ出来高の補正は東証の時間割なので日本株だけ
         d20 = o["1d"][-20:]
-        tv[code] = int(sum(r[4] * r[5] for r in d20) / max(1, len(d20)))
+        tv[code] = int(sum(r[4] * r[5] for r in d20) / max(1, len(d20)) * (fx if is_us(code) else 1))
         with open(os.path.join(DIR, f"{code}.json"), "w") as f:
-            json.dump({k: enc(v) for k, v in o.items()}, f, separators=(",", ":"))
+            json.dump({k: enc(v, 100 if is_us(code) else 10) for k, v in o.items()}, f, separators=(",", ":"))
         last[0] = max(last[0], o["1d"][-1][0])
 
     with ThreadPoolExecutor(8) as ex:

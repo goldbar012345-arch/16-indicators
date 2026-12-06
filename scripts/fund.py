@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_all import ROOT
 from live import session
+from sym import sym, code_of
 
 OUT = os.path.join(ROOT, "site", "fund")
 A = {"rev": "TotalRevenue", "oi": "OperatingIncome", "ni": "NetIncome", "eq": "StockholdersEquity",
@@ -24,13 +25,13 @@ def per_share(codes):
     except Exception as e:
         print("crumb failed:", e); return out
     for i in range(0, len(codes), 150):
-        syms = ",".join(c + ".T" for c in codes[i:i + 150])
+        syms = ",".join(sym(c) for c in codes[i:i + 150])
         url = f"https://query1.finance.yahoo.com/v7/finance/quote?fields={QF}&symbols={syms}&crumb={urllib.parse.quote(crumb)}"
         for t in range(3):
             try:
                 for x in json.load(op.open(url, timeout=30))["quoteResponse"]["result"]:
                     g = lambda k: (round(float(x[k]), 2) if isinstance(x.get(k), (int, float)) else None)
-                    out[x["symbol"][:-2]] = {"eps": g("epsTrailingTwelveMonths"), "epsf": g("epsForward"), "bps": g("bookValue"),
+                    out[code_of(x["symbol"])] = {"eps": g("epsTrailingTwelveMonths"), "epsf": g("epsForward"), "bps": g("bookValue"),
                                              "dps": g("trailingAnnualDividendRate"), "dpsf": g("dividendRate"),
                                              "sh": int(x["sharesOutstanding"]) if x.get("sharesOutstanding") else None}
                 break
@@ -42,7 +43,7 @@ def per_share(codes):
 
 def series(code):
     types = [f"annual{v}" for v in A.values()] + [f"quarterly{v}" for v in K.values()]
-    url = (f"https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{code}.T?"
+    url = (f"https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{sym(code)}?"
            f"type={','.join(types)}&period1=1420070400&period2={int(time.time())}")
     for t in range(3):
         try:

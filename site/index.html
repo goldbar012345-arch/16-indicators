@@ -453,8 +453,10 @@ const T16 = (() => {
     return out;
   }
   const fd = iso => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
+  // セント単位の価格（米国株）だけ小数2桁。移動平均などの計算値は従来どおり1桁
+  const cents = v => Math.abs(v * 10 - Math.round(v * 10)) > 1e-6 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
   const fp = v => !isN(v) ? "-" : Math.abs(v) < 1000
-    ? v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    ? v.toLocaleString("en-US", { minimumFractionDigits: cents(v) ? 2 : 1, maximumFractionDigits: cents(v) ? 2 : 1 })
     : v.toLocaleString("en-US", { maximumFractionDigits: 0 });
 
   // ---- 配列の道具
@@ -785,7 +787,7 @@ const T16 = (() => {
     const all = judge(x), rows = all.filter((r, i) => !OFF.has(i));
     return { x, rows, ov: overall(rows), trend: trend(x), lv: levels(x), combo: combos(x, all) };
   }
-  return { parseRow, checkBars, analyze, backtest, compute, judge, overall, trend, levels, isTradingDay, nextTradingDays, fd, fp, NAMES, rules, DEF, setTH, getTH: () => ({ ...TH }), getOff: () => [...OFF], setOff };
+  return { parseRow, checkBars, analyze, backtest, compute, judge, overall, trend, levels, isTradingDay, nextTradingDays, fd, fp, cents, NAMES, rules, DEF, setTH, getTH: () => ({ ...TH }), getOff: () => [...OFF], setOff };
 })();
 
 
@@ -803,7 +805,7 @@ const S = { items: [], meta: {}, bars: {}, res: {}, sort: "add", db: null, watch
 const subs = {};
 const cls = s => s === "買" ? "b" : s === "売" ? "s" : "n";
 const fp = T16.fp, fd = T16.fd;
-const sgn = v => (v >= 0 ? "+" : "") + v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const sgn = v => (v >= 0 ? "+" : "") + v.toLocaleString("en-US", { minimumFractionDigits: T16.cents(v) ? 2 : 1, maximumFractionDigits: T16.cents(v) ? 2 : 1 });
 
 function analyze(code) {
   const f = S.cd[code], meta = S.meta[code];
@@ -822,6 +824,7 @@ function analyze(code) {
       meta.live = live; meta.updated = S.live.t;
     }
   }
+  if (isUS(code) && meta && bars.length) { const d = bars[bars.length - 1].d; meta.asof = `${+d.slice(5, 7)}/${+d.slice(8, 10)} 終値`; } // 米国株は現地の日付
   const p52 = bars.slice(-251, -1), ext = { h52: Math.max(...p52.map(b => b.h)), l52: Math.min(...p52.map(b => b.l)), w52: p52.length };
   S.full = S.full || {}; S.full[code] = bars;
   bars = bars.slice(-160);
@@ -829,7 +832,7 @@ function analyze(code) {
   const holes = [];
   const fin = live ? bars.slice(0, -1) : bars;
   for (let i = 1; i < fin.length; i++) { let d = nd(fin[i - 1].d); while (d < fin[i].d) { if (T16.isTradingDay(d) && !nod.has(d)) holes.push(d); d = nd(d); } }
-  S.holes[code] = holes;
+  S.holes[code] = isUS(code) ? [] : holes; // 米国株は祝日が違うので、日本の営業日での欠け判定はしない
   if (bars.length < 90) { S.res[code] = { short: bars.length }; return; }
   try { const a = T16.analyze(bars, ext); a.live = live; a.bad = T16.checkBars(bars); a.bars = bars; S.res[code] = a; }
   catch (e) { S.res[code] = { err: String(e.message || e) }; }
@@ -862,7 +865,7 @@ const ALIAS = { "7267": ["ホンダ", "Honda"], "9201": ["JAL", "日航"], "9202
 // 略称を拾う：先頭の字が同じで、入力した字が名前の中に順番どおり全部出てくる（例：古河電工 → 古河電気工業）
 const subseq = (q, n) => { if (q.length < 2 || q[0] !== n[0]) return false; let i = 0; for (const ch of n) { if (ch === q[i] && ++i === q.length) return true; } return false; };
 // 検索窓で探す市場（チェックを外した市場は候補に出さない）
-const QMK = [["P", "プライム"], ["S", "スタンダード"], ["G", "グロース"], ["T", "TOKYO PRO"], ["E", "ETF・ETN"], ["R", "REIT・インフラ"]];
+const QMK = [["P", "プライム"], ["S", "スタンダード"], ["G", "グロース"], ["T", "TOKYO PRO"], ["E", "ETF・ETN"], ["R", "REIT・インフラ"], ["H", "札証"], ["F", "福証"], ["U", "米国株"]];
 S.qmk = (() => { try { const a = JSON.parse(localStorage.getItem("t16qmk") || "null"); return new Set(Array.isArray(a) && a.length ? a : QMK.map(x => x[0])); } catch (e) { return new Set(QMK.map(x => x[0])); } })();
 const qmkAll = () => S.qmk.size >= QMK.length;
 function qmkPanel() {
@@ -905,7 +908,7 @@ async function addPick(code) {
   if (await saveItems(items)) { S.qv = ""; S.sugOpen = false; if ($("#q")) $("#q").value = ""; if ($("#qx")) $("#qx").hidden = true; updSug(); say(`注 : ${x[1]}(${code})を追加しました。`); }
 }
 // 市場の短い表示名
-const MKL = { P: "東P", S: "東S", G: "東G", T: "TPM", E: "ETF", R: "REIT" };
+const MKL = { P: "東P", S: "東S", G: "東G", T: "TPM", E: "ETF", R: "REIT", H: "札証", F: "福証", U: "米国" };
 const mkLabel = m => MKL[m] || ("東" + (m || ""));
 // 長い銘柄名は文字を小さくし、「・」や空白のところで折り返す
 // 銘柄名を「語のかたまり」ごとに分けて、かたまりの途中では改行しないようにする（例: キオクシア｜ホールディングス）
@@ -1019,7 +1022,7 @@ document.addEventListener("click", e => {
 /* ===== スクリーニング ===== */
 S.sf = (() => { try { return JSON.parse(localStorage.getItem("t16sf") || "null") || {}; } catch (e) { return {}; } })();
 const SF_DEF = { buy: 0, sell: 0, ov: "", mk: [], sort: "cap", c: {}, g: {} };
-const SF_MKTS = [["P", "プライム"], ["S", "スタンダード"], ["G", "グロース"], ["T", "TOKYO PRO"], ["E", "ETF・ETN"], ["R", "REIT・インフラ"]];
+const SF_MKTS = [["P", "プライム"], ["S", "スタンダード"], ["G", "グロース"], ["T", "TOKYO PRO"], ["E", "ETF・ETN"], ["R", "REIT・インフラ"], ["H", "札証"], ["F", "福証"], ["U", "米国株"]];
 const SF_COMBO = ["移動平均線＋MACD", "ボリンジャー＋RSI", "一目均衡表＋MACD", "移動平均線＋出来高", "MACD＋RSI"];
 async function loadScreen() {
   if (S.scr !== undefined) return; S.scr = "loading";
@@ -1142,12 +1145,13 @@ async function loadFund(code) {
   try { const r = await fetch(`fund/${code}.json`); S.fund[code] = r.ok ? await r.json() : null; } catch (e) { S.fund[code] = null; }
   if (location.hash === "#s" + code) render();
 }
-const oku = v => v == null ? "−" : Math.round(v / 1e8).toLocaleString();
+let FUS = false; // 米国株は決算がドル建て
+const oku = v => v == null ? "−" : Math.round(v / (FUS ? 1e6 : 1e8)).toLocaleString();
 const pct = (a, b) => a == null || !b ? "−" : (a / b * 100).toFixed(1) + "%";
 const fper = d => { const [y, m] = d.split("-"); return `${y.slice(2)}.${+m}`; };
 function fundTable(t, kind) {
   if (!t || !t.d || !t.d.length) return "";
-  const ttl = kind === "a" ? "業績（通期・億円）" : "四半期（3か月ごと・億円）";
+  const ttl = FUS ? (kind === "a" ? "業績（通期・百万ドル）" : "四半期（3か月ごと・百万ドル）") : kind === "a" ? "業績（通期・億円）" : "四半期（3か月ごと・億円）";
   const rows = t.d.map((d, i) => `<tr><th>${fper(d)}${kind === "a" ? "期" : ""}</th><td>${oku(t.rev[i])}</td><td class="${t.oi[i] < 0 ? "neg" : ""}">${oku(t.oi[i])}</td><td class="${t.ni[i] < 0 ? "neg" : ""}">${oku(t.ni[i])}</td><td>${pct(t.oi[i], t.rev[i])}</td></tr>`).reverse().join("");
   return `<h4>${ttl}</h4><div class="ftw"><table class="ft"><thead><tr><th>決算期</th><th>売上高</th><th>営業利益</th><th>純利益</th><th>利益率</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -1157,18 +1161,19 @@ function fundHTML(code, price) {
   if (f === undefined) { loadFund(code); return `<h3>ファンダメンタル</h3><p class="note">読み込み中…</p>`; }
   if (f === "loading") return `<h3>ファンダメンタル</h3><p class="note">読み込み中…</p>`;
   if (!f) return `<h3>ファンダメンタル</h3><p class="note">決算データはまだありません。</p>`;
+  FUS = isUS(code); const yen = v => FUS ? "$" + v.toLocaleString() : v.toLocaleString() + "円";
   const q = f.q || {}, a = f.a, L = k => a && a[k] ? a[k][a[k].length - 1] : null;
   const per = e => e == null ? "−" : e <= 0 ? "赤字" : (price / e).toFixed(1) + "倍";
   const dps = q.dpsf != null ? q.dpsf : q.dps;
   const cap = typeof capOf === "function" ? capOf(code) : 0;
   const tiles = [["PER（実績）", per(q.eps)], ["PER（予想）", per(q.epsf)], ["PBR", q.bps > 0 ? (price / q.bps).toFixed(2) + "倍" : "−"],
     ["配当利回り", dps != null && price ? (dps / price * 100).toFixed(2) + "%" : "−"], ["ROE", pct(L("ni"), L("eq"))], ["自己資本比率", pct(L("eq"), L("ta"))],
-    ["EPS（実績）", q.eps != null ? q.eps.toLocaleString() + "円" : "−"], ["1株配当", dps != null ? dps.toLocaleString() + "円" : "−"],
+    ["EPS（実績）", q.eps != null ? yen(q.eps) : "−"], ["1株配当", dps != null ? yen(dps) : "−"],
     ["時価総額", cap ? (cap >= 1e12 ? (cap / 1e12).toFixed(2) + "兆円" : Math.round(cap / 1e8).toLocaleString() + "億円") : "−"]];
   return `<h3>ファンダメンタル</h3><div class="fg">${tiles.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>
   ${fundTable(a, "a")}${fundTable(f.k, "k")}<p class="note">出典：Yahoo!ファイナンスの決算データ（毎週更新）。PER・PBR・配当利回りは現在値から計算しています。</p>`;
 }
-Object.assign(window.T16DYN = window.T16DYN || {}, { "ファンダメンタル": "Fundamentals", "業績（通期・億円）": "Annual results (¥100M)", "四半期（3か月ごと・億円）": "Quarterly results (¥100M)",
+Object.assign(window.T16DYN = window.T16DYN || {}, { "ファンダメンタル": "Fundamentals", "業績（通期・億円）": "Annual results (¥100M)", "四半期（3か月ごと・億円）": "Quarterly results (¥100M)", "業績（通期・百万ドル）": "Annual results ($M)", "四半期（3か月ごと・百万ドル）": "Quarterly results ($M)",
   "決算期": "Period", "売上高": "Revenue", "営業利益": "Op. income", "純利益": "Net income", "利益率": "Op. margin", "PER（実績）": "P/E (actual)", "PER（予想）": "P/E (forecast)",
   "PBR": "P/B", "配当利回り": "Div. yield", "自己資本比率": "Equity ratio", "EPS（実績）": "EPS (actual)", "1株配当": "Dividend/share", "時価総額": "Market cap", "赤字": "Loss",
   "読み込み中…": "Loading…", "ニュース": "News", "開示書類": "Filings", "直近の開示書類はありません。": "No recent filings.", "出典：EDINET（金融庁）。大量保有報告書・臨時報告書・有価証券報告書など。毎日更新。": "Source: EDINET (FSA Japan). Large-holding, extraordinary and annual reports. Updated daily.", "株探": "Kabutan", "日経": "Nikkei", "みんかぶ": "Minkabu", "決算データはまだありません。": "No financial data yet.",
@@ -1190,7 +1195,11 @@ function newsHTML(code) {
     : items.length ? `<ul class="nlist">${items.slice(0, 15).map(it => { const [d, h] = (it.t || "").split(" "); const [y, m, dd] = (d || "").split("-");
         return `<li><a href="https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?${encodeURIComponent(it.id)},," target="_blank" rel="noopener"><time>${y ? `${+m}/${+dd}` : ""}${h ? " " + h : ""}</time><b>${escN(it.d)}</b>${it.f ? `<small>提出：${escN(it.f)}</small>` : ""}</a></li>`; }).join("")}</ul>`
     : `<p class="note">直近の開示書類はありません。</p>`;
-  const L = [["株探", `https://kabutan.jp/stock/news?code=${code}`], ["Yahoo!", `https://finance.yahoo.co.jp/quote/${code}.T/news`],
+  const mkc = (S.lmap && S.lmap.get(code) ? S.lmap.get(code)[2] : ""), ysuf = { H: ".S", F: ".F" }[mkc] || ".T";
+  const L = isUS(code)
+    ? [["株探（米国株）", `https://us.kabutan.jp/stocks/${encodeURIComponent(code)}/news`], ["Yahoo! Finance", `https://finance.yahoo.com/quote/${encodeURIComponent(code.replace(".", "-"))}/news`],
+       ["みんかぶ米国株", `https://us.minkabu.jp/stocks/${encodeURIComponent(code)}/news`]]
+    : [["株探", `https://kabutan.jp/stock/news?code=${code}`], ["Yahoo!", `https://finance.yahoo.co.jp/quote/${code}${ysuf}/news`],
     ["日経", `https://www.nikkei.com/nkd/company/news/?scode=${code}`], ["みんかぶ", `https://minkabu.jp/stock/${code}/news`]];
   return `${n === null ? "" : `<h3 style="margin-top:18px">開示書類</h3>${list}<p class="note">出典：EDINET（金融庁）。大量保有報告書・臨時報告書・有価証券報告書など。毎日更新。</p>`}
   <h3 style="margin-top:18px">ニュース</h3><div class="nlinks">${L.map(([k, u]) => `<a href="${u}" target="_blank" rel="noopener">${k}<span>↗</span></a>`).join("")}</div>`;
@@ -1444,7 +1453,14 @@ document.addEventListener("change", e => {
 
 const IVS = [["1", "1分足"], ["2", "2分足"], ["3", "3分足"], ["4", "4分足"], ["5", "5分足"], ["10", "10分足"], ["15", "15分足"], ["30", "30分足"], ["60", "60分足"], ["D", "日足"], ["W", "週足"], ["M", "月足"]];
 const ivName = k => (IVS.find(v => v[0] === k) || IVS[9])[1];
-const JST = 9 * 3600;
+// チャートの時刻は銘柄の取引所の現地時間で扱う（日本株は日本時間、米国株はニューヨーク時間）
+let JST = 9 * 3600;
+const isUS = code => ((S.meta[code] && S.meta[code].market) || (S.lmap && S.lmap.get(code) && S.lmap.get(code)[2])) === "U";
+function usDST(d) {
+  const y = d.getUTCFullYear(), sun = (m, n) => { const t = new Date(Date.UTC(y, m, 1)); t.setUTCDate(1 + (7 - t.getUTCDay()) % 7 + 7 * (n - 1)); return t; };
+  return d >= sun(2, 2) && d < sun(10, 1);
+}
+function setTZ(code) { JST = isUS(code) ? (usDST(new Date()) ? -4 : -5) * 3600 : 9 * 3600; }
 S.iv = (() => { try { return localStorage.getItem("t16iv") || "D"; } catch (e) { return "D"; } })();
 S.cd = {}; S.zoom = { n: 90, end: 0 };
 const defN = iv => iv === "D" ? 90 : iv === "W" ? 104 : iv === "M" ? 120 : 120;
@@ -1480,7 +1496,7 @@ function dailyRows(code) {
   const f = S.cd[code]; let rows = f ? toB(f["1d"]) : [];
   const r = S.res[code]; const db = (r && r.bars) || [];
   const last = rows.length ? dayK(rows[rows.length - 1].t) : -1;
-  for (const b of db) { const t = Date.parse(b.d + "T09:00:00+09:00") / 1000; const nb = { t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }; if (dayK(t) > last) rows.push(nb); else if (dayK(t) === last && rows.length) rows[rows.length - 1] = nb; }
+  for (const b of db) { const t = Date.parse(b.d + "T00:00:00Z") / 1000 - JST + 9 * 3600; const nb = { t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }; if (dayK(t) > last) rows.push(nb); else if (dayK(t) === last && rows.length) rows[rows.length - 1] = nb; }
   return rows;
 }
 // 1分ごとの株価スナップショット（liveブランチ）から当日の1分足を作る
@@ -1525,6 +1541,7 @@ function withDaily(base, code, key) {
   return base.filter(b => key(b) < lastK).concat(cur);
 }
 function seriesFor(code) {
+  setTZ(code);
   const f = S.cd[code], iv = S.iv;
   const wk = b => Math.floor((dayK(b.t) + 3) / 7), mo = b => { const d = new Date((b.t + JST) * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
   if (iv === "D") return dailyRows(code);
@@ -1579,6 +1596,7 @@ document.addEventListener("click", e => {
   paintDrawBar(); drawCharts(code);
 });
 function drawCharts(code) {
+  setTZ(code);
   const svg1 = $("#ch1"), svg2 = $("#ch2"); if (!svg1) return;
   loadCD(code);
   const rows = seriesFor(code), iv = S.iv;
@@ -2036,6 +2054,7 @@ function applyIndex(ix) {
   Object.assign(EXACT, {
     "Sterling Indicators は、テクニカル指標で売買シグナルを表示する無料のアプリです。Googleでログインすると、掲示板への書き込み、登録銘柄と設定の同期、通知が使えます。": "Sterling Indicators is a free app that shows buy and sell signals from technical indicators. Sign in with Google to post on the boards, sync your watchlist and settings, and get notifications.",
     "プライバシーポリシー": "Privacy Policy",
+    "プライム": "Prime", "スタンダード": "Standard", "グロース": "Growth", "REIT・インフラ": "REIT / Infra", "札証": "Sapporo", "福証": "Fukuoka", "米国株": "US stocks", "検索対象市場": "Markets to search",
   });
   const RX = [
     [/（(\d+)日中(\d+)日上昇）/g, " ($2 of $1 days up)"], [/（(\d+)日前比）/g, " (vs $1 days ago)"],
@@ -2060,6 +2079,7 @@ function applyIndex(ix) {
     [/(\d+)日分（90日分そろうと判定します）/g, "$1 days of data (judged once 90 days are available)"],
     [/(\d+)本しかありません（90本以上必要）/g, "only $1 bars (90+ needed)"],
     [/東([PSG])\b/g, "TSE-$1"],
+    [/ 札証$/g, " Sapporo"], [/ 福証$/g, " Fukuoka"], [/ 米国$/g, " US"],
     [/(\d+(?:\.\d+)?)兆円/g, "¥$1T"],
     [/([\d,]+)億円/g, "¥$1×100M"],
     [/(\d+)日RCI/g, "$1-day RCI"],

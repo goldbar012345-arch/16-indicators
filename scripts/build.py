@@ -4,6 +4,7 @@ usage: python3 scripts/build.py  (reads codes.txt, site/)"""
 import json, os, shutil, sys, time, datetime, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from codec import enc
+from sym import sym
 
 SETS = [("1m", "30d"), ("5m", "60d"), ("60m", "2y"), ("1d", "max"), ("1wk", "max"), ("1mo", "max")]
 JST = 9 * 3600
@@ -15,7 +16,7 @@ def get(code, iv, rg, p1=None, p2=None):
     for attempt in range(3):
         for h in ("query1", "query2"):
             q = f"period1={p1}&period2={p2}" if p1 is not None else f"range={rg}"
-            url = f"https://{h}.finance.yahoo.com/v8/finance/chart/{code}.T?{q}&interval={iv}"
+            url = f"https://{h}.finance.yahoo.com/v8/finance/chart/{sym(code)}?{q}&interval={iv}"
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
                 with urllib.request.urlopen(req, timeout=30) as r:

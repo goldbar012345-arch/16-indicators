@@ -1,4 +1,4 @@
-name: 東証の銘柄一覧を更新
+name: 銘柄一覧を更新（東証・札証・福証・米国株）
 
 on:
   schedule:
@@ -27,7 +27,7 @@ jobs:
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "東証の銘柄一覧を更新" && git push
+            git commit -m "銘柄一覧を更新" && git push
           fi
           gh workflow run logos.yml --ref main
           gh workflow run update.yml --ref main -f all=true
