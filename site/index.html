@@ -2334,7 +2334,6 @@ nform.addEventListener("submit", async e => {
 });
 form.addEventListener("submit", async e => {
   e.preventDefault(); const t = ta.value.trim(); if (!t || busy || !user || !prof || !prof.name) return;
-  if (Date.now() - last < 20000) { err = "連続の書き込みは20秒あけてください"; paint(); return; }
   busy = true; err = "";
   try {
     const { fs, D } = fb, code = cur, q = quote, r = reply;
