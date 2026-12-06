@@ -53,6 +53,19 @@ jobs:
         run: python3 scripts/build.py
       - name: スクリーニング用の判定をまとめる
         run: node scripts/screen.mjs
+      - name: 通知用の鍵（公開側）を書き出す
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: if [ -n "$FIREBASE_SA" ]; then node scripts/vapid.mjs > _site/vapid.json; fi
+      - name: 引け後の通知を送る
+        if: steps.fetchall.outcome == 'success' && github.event.schedule == '15 7 * * 1-5'
+        continue-on-error: true
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then echo "FIREBASE_SA なし"; exit 0; fi
+          npm i --no-save --no-package-lock --silent web-push@3
+          node scripts/notify.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

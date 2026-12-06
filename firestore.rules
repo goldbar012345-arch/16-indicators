@@ -66,5 +66,14 @@ service cloud.firestore {
         && request.resource.data.bnames is map;
       allow delete: if false;
     }
+    // 通知の登録（端末の受け取り先・見る銘柄・条件）。本人だけが読み書きできる。送信は GitHub Actions がサービスアカウントで読む
+    match /push/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['subs', 'codes', 'conds', 'ts'])
+        && request.resource.data.subs is list && request.resource.data.subs.size() <= 5
+        && request.resource.data.codes is list && request.resource.data.codes.size() <= 300
+        && request.resource.data.conds is list && request.resource.data.conds.size() <= 10;
+    }
   }
 }

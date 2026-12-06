@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sterling Indicators</title>
-<meta name="apple-mobile-web-app-title" content="Sterling Indicators"><meta name="application-name" content="Sterling Indicators">
+<meta name="apple-mobile-web-app-title" content="Sterling Indicators"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#060914"><meta name="application-name" content="Sterling Indicators">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,700&display=swap&text=16%20Indicators" rel="stylesheet">
 <style>
 /* VOICE: 落ち着いた道具。判定と数字がすぐ読める、証券会社の相場表のような実務の画面
@@ -362,6 +362,11 @@ body{background:transparent}
 .drawbar button.on{background:#4dd2ff;border-color:#4dd2ff;color:#04121a;font-weight:700}
 .drawbar span{font-size:12px;color:#ffd34d}
 .fig.drawing{outline:2px solid #4dd2ff;cursor:crosshair}
+
+.pc{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}.pc input{width:18px;height:18px;accent-color:#3ecfb2}
+.pushbtn{margin-top:8px;min-height:42px;padding:0 18px;border:0;border-radius:10px;background:#3ecfb2;color:#0b1715;font-weight:700;font-size:14px;cursor:pointer}
+.pushbtn.on{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.pmsg{margin-top:6px}
 </style>
 <script>
 /* tech16 計算エンジン（Python版 tech16.py の移植） */
@@ -1227,7 +1232,7 @@ const TH_UI = [
   [14, [["", "wrS", "以上で売り"], ["", "wrB", "以下で買い"]]],
   [17, [["", "volX", "倍以上で判定"]]],
   [-1, [["±", "ov", "以上で「優勢」"]]]];
-Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "すべて": "All", "指標が1つも選ばれていません。使う指標にチェックを入れてください。": "No indicators selected. Check the ones you want to use.", "倍以上で判定": "x or more: judge", "期間": "Periods", "水平線": "H-line", "トレンドライン": "Trendline", "1本消す": "Undo", "全部消す": "Clear", "線を引きたい価格をタップ": "Tap a price", "1点目をタップ": "Tap the 1st point", "2点目をタップ": "Tap the 2nd point", "短期": "Short", "中期": "Mid", "長期": "Long", "シグナル": "Signal", "日": "d", "判定に使う日数です（スクリーニングは初期値で計算）。": "Days used for judgments (the screener uses the defaults).", "以下で買い": "or less: Buy",
+Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "すべて": "All", "指標が1つも選ばれていません。使う指標にチェックを入れてください。": "No indicators selected. Check the ones you want to use.", "倍以上で判定": "x or more: judge", "基準値・期間を初期値に戻す": "Reset thresholds and periods", "通知": "Notifications", "通知をオンにする": "Turn on notifications", "通知をオフにする": "Turn off notifications", "期間": "Periods", "水平線": "H-line", "トレンドライン": "Trendline", "1本消す": "Undo", "全部消す": "Clear", "線を引きたい価格をタップ": "Tap a price", "1点目をタップ": "Tap the 1st point", "2点目をタップ": "Tap the 2nd point", "短期": "Short", "中期": "Mid", "長期": "Long", "シグナル": "Signal", "日": "d", "判定に使う日数です（スクリーニングは初期値で計算）。": "Days used for judgments (the screener uses the defaults).", "以下で買い": "or less: Buy",
   "以上で買い": "or more: Buy", "以下で売り": "or less: Sell", "%以上で売り": "% or more: Sell", "%以下で買い": "% or less: Buy", "%以上で買い": "% or more: Buy", "%以下で売り": "% or less: Sell",
   "以上で判定": "or more to judge", "一覧から削除": "Remove from list", "以上で「優勢」": "or more: Strong", "スコア": "Score", "総合": "Overall", "基準値": "Thresholds", "設定": "Settings",
   "初期値に戻す": "Reset to defaults", "（変更あり）": " (customized)", "数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。": "Changes apply to every stock right away (saved on this device)." });
@@ -1244,6 +1249,35 @@ function jumpTo(code) {
     setTimeout(() => c.classList.remove("flash"), 2200);
   }, 50);
 }
+
+/* ===== 通知の設定 ===== */
+const PUSH_CONDS = [["ov", "総合判定が買い／売り優勢に変わった"], ["combo", "組み合わせシグナルが点灯"], ["h52", "52週高値・安値を更新"], ["vol", "出来高急増"]];
+S.pushMsg = "";
+function pushBox() {
+  const P = window.T16Push, st = P ? P.state() : { on: false, conds: PUSH_CONDS.map(c => c[0]) };
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  let body;
+  if (ios && !standalone) body = `<p class="note">iPhoneで通知を受け取るには、まずこのページをホーム画面に追加してください（共有ボタン →「ホーム画面に追加」）。追加したアイコンから開くと、ここで通知をオンにできます。</p>`;
+  else if (!("serviceWorker" in navigator) || !("PushManager" in window)) body = `<p class="note">このブラウザは通知に対応していません。</p>`;
+  else body = `<p class="note">登録している銘柄で、平日の引け後（16時半ごろ）に次のことが起きたら通知します。</p>
+    ${PUSH_CONDS.map(([k, l]) => `<label class="pc"><input type="checkbox" data-pc="${k}"${st.conds.includes(k) ? " checked" : ""}>${l}</label>`).join("")}
+    <button type="button" id="pushbtn" class="pushbtn${st.on ? " on" : ""}">${st.on ? "通知をオフにする" : "通知をオンにする"}</button>${S.pushMsg ? `<p class="note pmsg">${esc(S.pushMsg)}</p>` : ""}`;
+  return `<div class="thbox"><h4>通知</h4>${body}</div>`;
+}
+document.addEventListener("click", async e => {
+  if (!e.target.closest("#pushbtn")) return;
+  const P = window.T16Push; if (!P) return;
+  const conds = [...document.querySelectorAll("input[data-pc]")].filter(c => c.checked).map(c => c.dataset.pc);
+  S.pushMsg = "設定中…"; drawRules();
+  try { S.pushMsg = P.state().on ? (await P.disable(), "通知をオフにしました") : (await P.enable(conds, S.items.map(i => i.code).filter(Boolean)), "通知をオンにしました。平日の引け後に届きます。"); }
+  catch (x) { S.pushMsg = x.message || String(x); }
+  drawRules();
+});
+document.addEventListener("change", e => {
+  const c = e.target.closest && e.target.closest("input[data-pc]"); if (!c) return;
+  const P = window.T16Push; const conds = [...document.querySelectorAll("input[data-pc]")].filter(x => x.checked).map(x => x.dataset.pc);
+  if (P) P.setConds(conds).catch(() => {});
+});
 function rulesBox() {
   const th = T16.getTH(), off = new Set(T16.getOff()), dirty = off.size > 0 || Object.keys(T16.DEF).some(k => th[k] !== T16.DEF[k]), rs = T16.rules();
   const inp = k => `<input type="number" inputmode="decimal" step="any" class="thi${th[k] !== T16.DEF[k] ? " chg" : ""}" data-th="${k}" value="${th[k]}">`;
@@ -1254,7 +1288,7 @@ function rulesBox() {
   </div><div class="thbox"><h4>期間</h4>
   ${PER_UI.map(([i, fs]) => `<div class="thr${off.has(i) ? " off" : ""}"><b>${T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
   <p class="note">判定に使う日数です（スクリーニングは初期値で計算）。</p>
-  <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>初期値に戻す</button></div></div>`;
+  <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>基準値・期間を初期値に戻す</button></div>${pushBox()}</div>`;
 }
 function applyTH(o, use) {
   T16.setTH(o); if (use) T16.setOff(use); S.bt = {};
@@ -1658,7 +1692,9 @@ function paintLed() {
 
 async function saveItems(items) {
   try { localStorage.setItem("t16watch", JSON.stringify(items)); } catch (e) {}
-  S.items = items; for (const i of items) if (i.code) watchCode(i.code); render(); return true;
+  S.items = items; for (const i of items) if (i.code) watchCode(i.code); render();
+  if (window.T16Push) window.T16Push.sync(items.map(i => i.code).filter(Boolean)).catch(() => {});
+  return true;
 }
 
 document.addEventListener("submit", async ev => {
@@ -2244,6 +2280,54 @@ form.addEventListener("submit", async e => {
   busy = false; paint();
 });
 paint();
+
+// ===== プッシュ通知の登録 =====
+{
+  const LS = "t16push";
+  const st = () => { try { return JSON.parse(localStorage.getItem(LS) || "null") || { on: false, conds: ["ov", "combo", "h52", "vol"] }; } catch (e) { return { on: false, conds: ["ov", "combo", "h52", "vol"] }; } };
+  const save = o => { try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) {} };
+  const u8 = b64 => { const p = "=".repeat((4 - b64.length % 4) % 4), r = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+  async function login() {
+    const { auth, A } = await init();
+    if (A.currentUser) return A.currentUser;
+    const P = new auth.GoogleAuthProvider();
+    const r = await auth.signInWithPopup(A, P); return r.user;
+  }
+  async function docOf(u) { const { fs, D } = await init(); const ref = fs.doc(D, "push", u.uid); const d = await fs.getDoc(ref); return { ref, data: d.exists() ? d.data() : { subs: [], codes: [], conds: [] } }; }
+  window.T16Push = {
+    state: () => st(),
+    async enable(conds, codes) {
+      if (!conds.length) throw new Error("通知する条件を1つ以上選んでください");
+      const k = await fetch("vapid.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (!k || !k.k) throw new Error("通知の準備がまだできていません（運営の設定待ち）");
+      if ((await Notification.requestPermission()) !== "granted") throw new Error("通知が許可されませんでした。端末の設定で、このアプリの通知を許可してください");
+      const u = await login();
+      const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(k.k) });
+      const js = JSON.stringify(sub.toJSON());
+      const { fs } = await init(), { ref, data } = await docOf(u);
+      const subs = [js, ...(data.subs || []).filter(x => { try { return JSON.parse(x).endpoint !== sub.endpoint; } catch (e) { return false; } })].slice(0, 5);
+      await fs.setDoc(ref, { subs, codes: codes.slice(0, 300), conds, ts: fs.serverTimestamp() });
+      save({ on: true, conds });
+    },
+    async disable() {
+      const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
+      const { A, fs } = await init();
+      if (A.currentUser && sub) { const { ref, data } = await docOf(A.currentUser); const subs = (data.subs || []).filter(x => { try { return JSON.parse(x).endpoint !== sub.endpoint; } catch (e) { return false; } }); await fs.setDoc(ref, { subs, codes: data.codes || [], conds: data.conds || [], ts: fs.serverTimestamp() }); }
+      if (sub) await sub.unsubscribe();
+      save({ ...st(), on: false });
+    },
+    async setConds(conds) {
+      save({ ...st(), conds }); if (!st().on) return;
+      const { A, fs } = await init(); if (!A.currentUser || !conds.length) return;
+      await fs.updateDoc(fs.doc((await init()).D, "push", A.currentUser.uid), { conds, ts: fs.serverTimestamp() });
+    },
+    async sync(codes) {
+      if (!st().on) return; const { A, fs, D } = await init(); if (!A.currentUser) return;
+      await fs.updateDoc(fs.doc(D, "push", A.currentUser.uid), { codes: codes.slice(0, 300), ts: fs.serverTimestamp() });
+    }
+  };
+}
 </script>
 </body>
 </html>

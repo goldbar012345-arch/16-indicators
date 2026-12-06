@@ -1,0 +1,71 @@
+// 引け後の通知：登録した銘柄で、総合判定の変化・組み合わせシグナル点灯・52週高値／安値更新・出来高急増があった人にプッシュ通知を送る
+// 必要なもの：環境変数 FIREBASE_SA（サービスアカウントのJSON）、npm の web-push
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { loadT16, dec, toBars, ROOT } from "./engine.mjs";
+import { vapidFrom } from "./vapid.mjs";
+const SA = process.env.FIREBASE_SA;
+if (!SA) { console.log("FIREBASE_SA がないので通知はスキップ"); process.exit(0); }
+const SITE = process.env.SITE_URL || "https://goldbar012345-arch.github.io/16-indicators/";
+const { default: webpush } = await import("web-push");
+const V = vapidFrom(SA), sa = V.sa;
+webpush.setVapidDetails("mailto:noreply@example.com", V.publicKey, V.privateKey);
+const b64u = b => Buffer.from(b).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function token() {
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64u(JSON.stringify({ alg: "RS256", typ: "JWT" })), body = b64u(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/datastore", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }));
+  const sig = b64u(crypto.sign("RSA-SHA256", Buffer.from(head + "." + body), sa.private_key));
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${head}.${body}.${sig}` });
+  const j = await r.json(); if (!j.access_token) throw new Error("token: " + JSON.stringify(j)); return j.access_token;
+}
+const tk = await token();
+const base = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents`;
+const val = v => v == null ? null : "stringValue" in v ? v.stringValue : "integerValue" in v ? +v.integerValue : "arrayValue" in v ? (v.arrayValue.values || []).map(val) : null;
+const docs = []; let pageToken = "";
+do {
+  const r = await fetch(`${base}/push?pageSize=300${pageToken ? "&pageToken=" + pageToken : ""}`, { headers: { authorization: "Bearer " + tk } });
+  const j = await r.json(); if (j.error) throw new Error(JSON.stringify(j.error));
+  for (const d of j.documents || []) docs.push({ name: d.name, subs: val(d.fields.subs) || [], codes: val(d.fields.codes) || [], conds: val(d.fields.conds) || [] });
+  pageToken = j.nextPageToken || "";
+} while (pageToken);
+console.log("登録:", docs.length);
+if (!docs.length) process.exit(0);
+// 銘柄ごとのその日の出来事
+const T16 = loadT16(), names = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(ROOT, "site", "stocks.json"), "utf8")).map(x => [x[0], x[1]]));
+const dir = path.join(ROOT, "cache", "all"), ev = {};
+const run = (bars, end) => { const b = bars.slice(0, end), p = b.slice(-251, -1); return T16.analyze(b.slice(-160), { h52: Math.max(...p.map(x => x.h)), l52: Math.min(...p.map(x => x.l)), w52: p.length }); };
+let asof = "";
+for (const code of new Set(docs.flatMap(d => d.codes))) {
+  const f = path.join(dir, code + ".json"); if (!fs.existsSync(f)) continue;
+  try {
+    const bars = toBars(dec(JSON.parse(fs.readFileSync(f, "utf8"))["1d"])).filter(b => b.c > 0); if (bars.length < 260) continue;
+    const a = run(bars, bars.length), y = run(bars, bars.length - 1), th = T16.getTH(), out = [];
+    if (bars[bars.length - 1].d > asof) asof = bars[bars.length - 1].d;
+    const ovs = r => r.ov.sc >= th.ov ? "買" : r.ov.sc <= -th.ov ? "売" : "";
+    if (ovs(a) && ovs(a) !== ovs(y)) out.push(["ov", `総合判定が「${ovs(a) === "買" ? "買いシグナル優勢" : "売りシグナル優勢"}」に`]);
+    a.combo.forEach((r, i) => { if (r[1] !== "中" && r[1] !== y.combo[i][1]) out.push(["combo", `${r[0]}が${r[1] === "買" ? "買い" : "売り"}点灯`]); });
+    const i52 = a.rows.length - 1, i17 = a.rows.length - 2;
+    if (a.rows[i52][1] !== "中" && a.rows[i52][1] !== y.rows[i52][1]) out.push(["h52", a.rows[i52][1] === "買" ? "52週高値を更新" : "52週安値を更新"]);
+    if (a.rows[i17][1] !== "中") out.push(["vol", `出来高急増で${a.rows[i17][1] === "買" ? "上昇" : "下落"}`]);
+    if (out.length) ev[code] = out;
+  } catch (e) { console.log(code, e.message); }
+}
+console.log("出来事のあった銘柄:", Object.keys(ev).length, asof);
+let sent = 0, gone = 0;
+for (const d of docs) {
+  const lines = [], hit = [];
+  for (const c of d.codes) for (const [k, t] of ev[c] || []) if (d.conds.includes(k)) { lines.push(`${names[c] || c}：${t}`); hit.push(c); }
+  if (!lines.length) continue;
+  const one = new Set(hit).size === 1;
+  const payload = JSON.stringify({ title: `Sterling Indicators（${asof.slice(5).replace("-", "/")} 終値）`, body: lines.slice(0, 4).join("\n") + (lines.length > 4 ? `\nほか${lines.length - 4}件` : ""), url: SITE + (one ? "#s" + hit[0] : ""), tag: "daily" });
+  const keep = [];
+  for (const s of d.subs) {
+    try { await webpush.sendNotification(JSON.parse(s), payload, { TTL: 43200 }); sent++; keep.push(s); }
+    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) gone++; else { keep.push(s); console.log("send error", e.statusCode || e.message); } }
+  }
+  if (keep.length !== d.subs.length) {
+    await fetch(`https://firestore.googleapis.com/v1/${d.name}?updateMask.fieldPaths=subs`, { method: "PATCH", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ fields: { subs: { arrayValue: { values: keep.map(x => ({ stringValue: x })) } } } }) });
+  }
+}
+console.log("送信:", sent, "無効になった端末:", gone);
