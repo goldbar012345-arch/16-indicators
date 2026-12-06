@@ -937,7 +937,7 @@ function cardHTML(it) {
     <div class="lamps" role="img" aria-label="指標：買い${r.ov.b}・売り${r.ov.s}・中立${r.ov.n}">${lamps}</div>
     <div class="r3"><span class="pill ${pcls}">${esc(r.ov.label)} ${r.ov.sc > 0 ? "+" : ""}${r.ov.sc}</span>
     <span>買${r.ov.b}・売${r.ov.s}・中${r.ov.n}</span><span>一目 ${esc(x.ichi.st)}</span>
-    <span>${r.live ? "途中経過 " : ""}${esc((meta && meta.asof) || fd(x.D[T]) + " 終値")}</span></div>${holeWarn(code)}</div>`;
+    ${r.live ? `<span>途中経過</span>` : ""}</div>${holeWarn(code)}</div>`;
 }
 
 
@@ -1019,7 +1019,7 @@ function screenResults() {
     <span class="scr-p"><b>${fp(r.px)}</b><small class="${r.chg > 0 ? "up" : r.chg < 0 ? "dn" : ""}">${r.chg > 0 ? "+" : ""}${r.chg.toFixed(2)}%</small></span>
     <span class="scr-l">${[...r.sg].map((c, i) => off.has(i) ? "" : `<i class="${c}"></i>`).join("")}</span>
     <span class="scr-c">買${r.b}・売${r.s}${r.vr >= 1.5 ? `・出来高${r.vr.toFixed(1)}倍` : ""}</span></button>`).join("");
-  return `<p class="note">${S.scr.asof ? S.scr.asof.slice(5).replace("-", "/") + " 終値で判定・" : ""}${rows.length.toLocaleString()}銘柄が該当${rows.length > 100 ? "（上位100件を表示）" : ""}</p><div class="scr-list">${list || `<p class="note" style="padding:14px">条件に合う銘柄はありません</p>`}</div>`;
+  return `<p class="note">${rows.length.toLocaleString()}銘柄が該当${rows.length > 100 ? "（上位100件を表示）" : ""}</p><div class="scr-list">${list || `<p class="note" style="padding:14px">条件に合う銘柄はありません</p>`}</div>`;
 }
 // よく使う条件（ワンタップ）。押すと条件をまるごと置き換える
 const SF_PRESETS = [
