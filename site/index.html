@@ -2203,7 +2203,8 @@ function applyIndex(ix) {
 // 銘柄ごとの掲示板（Googleログイン・Firebase）。書き込みは消せない・直せない。名前はニックネーム、ブロックは各自。
 const FB_CONFIG = {
   apiKey: "AIzaSyBJy_h8zdA0n7WI11-00DaGaXY4EFDwq2w",
-  authDomain: "indicators-85aa5.firebaseapp.com",
+  // 本番のURLでは、ログインの中継（/__/auth/）を自分のサイトに置いている。ホーム画面アプリでもログインが戻ってこられるように
+  authDomain: location.hostname === "sterling-indicators.github.io" ? location.hostname : "indicators-85aa5.firebaseapp.com",
   projectId: "indicators-85aa5",
   storageBucket: "indicators-85aa5.firebasestorage.app",
   messagingSenderId: "920446264173",
@@ -2285,6 +2286,18 @@ async function init() {
   });
   return fb;
 }
+// Googleログイン。ホーム画面アプリではポップアップが戻ってこないので、ページごと移動する方式にする
+const SELF_AUTH = FB_CONFIG.authDomain === location.hostname;
+const STANDALONE = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+async function gLogin() {
+  const { auth, A } = await init(); if (A.currentUser) return A.currentUser;
+  const P = new auth.GoogleAuthProvider();
+  const redir = async () => { try { sessionStorage.setItem("t16redir", "1"); } catch (e) {} await auth.signInWithRedirect(A, P); return null; };
+  if (SELF_AUTH && STANDALONE) return redir();
+  try { return (await auth.signInWithPopup(A, P)).user; } catch (x) { if (/popup/.test(x.code || "")) return redir(); throw x; }
+}
+// ログインから戻ってきたとき
+try { if (sessionStorage.getItem("t16redir")) { sessionStorage.removeItem("t16redir"); init().then(({ auth, A }) => auth.getRedirectResult(A)).catch(x => { err = "ログインできませんでした（" + (x.code || x.message) + "）"; paint(); }); } } catch (e) {}
 async function sub(code) {
   if (unsub) { unsub(); unsub = null; }
   posts = null; paint();
@@ -2304,8 +2317,7 @@ el.addEventListener("click", async e => {
   if (!fb && (t.closest(".bin") || t.closest(".bout"))) await init();
   try {
     if (t.closest(".bin")) {
-      const P = new fb.auth.GoogleAuthProvider();
-      try { await fb.auth.signInWithPopup(fb.A, P); } catch (x) { if (/popup/.test(x.code || "")) fb.auth.signInWithRedirect(fb.A, P); else throw x; }
+      await gLogin();
     } else if (t.closest(".bout")) { editName = false; await fb.auth.signOut(fb.A); }
     else if (t.closest(".badel")) {
       const id = t.closest(".badel").dataset.id;
@@ -2409,11 +2421,7 @@ paint();
   };
   window.T16Acct = {
     user: () => { const u = fb && fb.A.currentUser; return u ? { email: u.email, name: u.displayName } : null; },
-    async login() {
-      const { auth, A } = await init(); if (A.currentUser) return A.currentUser;
-      const P = new auth.GoogleAuthProvider();
-      try { return (await auth.signInWithPopup(A, P)).user; } catch (x) { if (/popup/.test(x.code || "")) return auth.signInWithRedirect(A, P); throw x; }
-    },
+    login: gLogin,
     async logout() { const { auth, A } = await init(); try { localStorage.removeItem(WK); } catch (e) {} await auth.signOut(A); }
   };
   // 前にログインしていた端末では、開いたときに同期を始める
@@ -2427,10 +2435,7 @@ paint();
   const save = o => { try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) {} };
   const u8 = b64 => { const p = "=".repeat((4 - b64.length % 4) % 4), r = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
   async function login() {
-    const { auth, A } = await init();
-    if (A.currentUser) return A.currentUser;
-    const P = new auth.GoogleAuthProvider();
-    const r = await auth.signInWithPopup(A, P); return r.user;
+    const u = await gLogin(); if (!u) throw new Error("ログインしてから、もう一度「通知をオンにする」を押してください"); return u;
   }
   async function docOf(u) { const { fs, D } = await init(); const ref = fs.doc(D, "push", u.uid); const d = await fs.getDoc(ref); return { ref, data: d.exists() ? d.data() : { subs: [], codes: [], conds: [] } }; }
   window.T16Push = {
