@@ -115,6 +115,14 @@ def fukuoka():
 GICS = {"Information Technology": "情報技術", "Health Care": "ヘルスケア", "Financials": "金融", "Consumer Discretionary": "一般消費財",
         "Communication Services": "コミュニケーション", "Industrials": "資本財", "Consumer Staples": "生活必需品", "Energy": "エネルギー",
         "Utilities": "公益", "Real Estate": "不動産", "Materials": "素材"}
+# Wikidata に日本語名が無い有名銘柄
+JA_FIX = {"AAPL": "アップル", "AMZN": "アマゾン・ドット・コム", "NVDA": "エヌビディア", "GOOGL": "アルファベット（クラスA）", "GOOG": "アルファベット（クラスC）",
+          "ABNB": "エアビーアンドビー", "EBAY": "イーベイ", "PYPL": "ペイパル", "UBER": "ウーバー・テクノロジーズ", "T": "AT&T", "TMUS": "Tモバイル US",
+          "MMM": "スリーエム", "COIN": "コインベース", "NOW": "サービスナウ", "FTNT": "フォーティネット", "DDOG": "データドッグ", "MRVL": "マーベル・テクノロジー",
+          "APP": "アップラビン", "XYZ": "ブロック", "UNP": "ユニオン・パシフィック", "NDAQ": "ナスダック", "ILMN": "イルミナ", "DXCM": "デクスコム",
+          "CPRT": "コパート", "FAST": "ファスナル", "IBM": "IBM", "CSX": "CSX", "FIS": "フィデリティ・ナショナル・インフォメーション・サービシズ",
+          "FISV": "ファイサーブ", "VST": "ビストラ", "VRT": "バーティブ", "GDDY": "ゴーダディ", "TWLO": "トゥイリオ", "CVNA": "カーバナ", "IQV": "IQVIA",
+          "EW": "エドワーズ・ライフサイエンシズ", "IDXX": "アイデックス・ラボラトリーズ", "RMD": "レスメド", "MSCI": "MSCI"}
 # よく使われる米国ETFと、S&P 500 に入っていない有名な銘柄
 US_EXTRA = [("SPY", "SPDR S&P 500 ETF"), ("VOO", "バンガード S&P 500 ETF"), ("IVV", "iシェアーズ S&P 500 ETF"), ("VTI", "バンガード トータル・ストック・マーケットETF"),
             ("VT", "バンガード トータル・ワールド・ストックETF"), ("QQQ", "インベスコ QQQ（ナスダック100）"), ("QQQM", "インベスコ ナスダック100 ETF"),
@@ -165,7 +173,7 @@ def us():
             continue
         t = m.group(1).upper()
         en = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", cells[1]).strip()
-        out.append([t, ja.get(t) or ja.get(t.replace(".", "-")) or en, "U", GICS.get(cells[2].strip(), "")])
+        out.append([t, JA_FIX.get(t) or ja.get(t) or ja.get(t.replace(".", "-")) or en, "U", GICS.get(cells[2].strip(), "")])
     have = {x[0] for x in out}
     for t, n in US_EXTRA:
         if t not in have:
