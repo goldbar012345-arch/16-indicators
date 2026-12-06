@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Refresh site/stocks.json from JPX's monthly list of listed issues (all TSE Prime/Standard/Growth and TOKYO PRO Market companies).
-Rows: [code, name, P|S|G, sector33]."""
+"""Refresh site/stocks.json from JPX's monthly list of listed issues (TSE Prime/Standard/Growth, TOKYO PRO Market, ETF/ETN and REIT/infrastructure funds).
+Rows: [code, name, P|S|G|T|E|R, sector33]."""
 import io, json, os, re, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,6 +36,10 @@ def main():
         mk[mkt] = mk.get(mkt, 0) + 1
         if "PRO" in mkt.upper():
             m = "T"
+        elif mkt.startswith("ETF"):
+            m = "E"
+        elif mkt.startswith("REIT"):
+            m = "R"
         else:
             m = next((MK[k] for k in MK if mkt.startswith(k)), None)
             if not m or "株式" not in mkt:

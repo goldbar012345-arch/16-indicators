@@ -343,7 +343,7 @@ body{background:transparent}
 .scr-f label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
 .scr-bar select,.scr-f select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;padding:0 8px}
 .scr-sh{margin:14px 0 6px;font-size:13px;color:var(--mute)}
-.scr-chips{display:flex;flex-wrap:wrap;gap:6px}.scr-sh .note{display:block;font-weight:400;font-size:12px;margin-top:2px}.scr-lead{margin:-4px 0 6px}.scr-bar{display:flex;align-items:flex-end;gap:10px;margin:12px 0 4px}.scr-bar label{display:flex;flex-direction:column;gap:4px;flex:1;max-width:60%}.scr-bar label span{font-size:12px;color:var(--mute)}.scr-bar .chip{margin-left:auto}
+.scr-chips{display:flex;flex-wrap:wrap;gap:6px}.scr-mk{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mute)}.scr-sh .note{display:block;font-weight:400;font-size:12px;margin-top:2px}.scr-lead{margin:-4px 0 6px}.scr-bar{display:flex;align-items:flex-end;gap:10px;margin:12px 0 4px}.scr-bar label{display:flex;flex-direction:column;gap:4px;flex:1;max-width:60%}.scr-bar label span{font-size:12px;color:var(--mute)}.scr-bar .chip{margin-left:auto}
 .chip{min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;cursor:pointer}
 .chip.on{background:#3ecfb2;border-color:#3ecfb2;color:#0b1715;font-weight:700}.chip.on.b{background:var(--up);border-color:var(--up);color:#fff}.chip.on.s{background:var(--dn);border-color:var(--dn);color:#06160a}
 .chip.clr{color:var(--mute)}
@@ -831,7 +831,7 @@ const nz = s => String(s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, 
 function mkt(code) {
   const m = S.meta[code] && S.meta[code].market;
   const v = /^[PSG]$/.test(m || "") ? m : ((S.lmap && S.lmap.get(code)) || [])[2];
-  return v ? " 東" + v : "";
+  return v ? " " + mkLabel(v) : "";
 }
 const LETTER = { a: "えー", b: "びー", c: "しー", d: "でぃー", e: "いー", f: "えふ", g: "じー", h: "えいち", i: "あい", j: "じぇー", k: "けー", l: "える", m: "えむ", n: "えぬ", o: "おー", p: "ぴー", q: "きゅー", r: "あーる", s: "えす", t: "てぃー", u: "ゆー", v: "ぶい", w: "だぶりゅー", x: "えっくす", y: "わい", z: "ぜっと", "&": "あんど" };
 const SMALL = { "ぁ": "あ", "ぃ": "い", "ぅ": "う", "ぇ": "え", "ぉ": "お", "ゃ": "や", "ゅ": "ゆ", "ょ": "よ", "っ": "つ", "ゎ": "わ", "ゔ": "ぶ" };
@@ -871,7 +871,7 @@ function sugs(q) {
 function sugHTML() {
   if (!S.sugOpen) return "";
   const have = new Set(S.items.map(i => i.code));
-  return sugs(S.qv).map(x => `<button type="button" class="sg" data-c="${esc(x[0])}">${esc(x[1])}<span>${have.has(x[0]) ? "登録済み・" : ""}${esc(x[0])} ${x[2] === "T" ? "TPM" : "東" + esc(x[2])}</span></button>`).join("");
+  return sugs(S.qv).map(x => `<button type="button" class="sg" data-c="${esc(x[0])}">${esc(x[1])}<span>${have.has(x[0]) ? "登録済み・" : ""}${esc(x[0])} ${esc(mkLabel(x[2]))}</span></button>`).join("");
 }
 function updSug() { const el = $("#sug"); if (el) el.innerHTML = sugHTML(); }
 async function addPick(code) {
@@ -881,6 +881,9 @@ async function addPick(code) {
   const items = [...S.items, { id: "i" + Date.now().toString(36), q: code, code, name: x[1], added: new Date().toISOString() }];
   if (await saveItems(items)) { S.qv = ""; S.sugOpen = false; if ($("#q")) $("#q").value = ""; if ($("#qx")) $("#qx").hidden = true; updSug(); say(`注 : ${x[1]}(${code})を追加しました。`); }
 }
+// 市場の短い表示名
+const MKL = { P: "東P", S: "東S", G: "東G", T: "TPM", E: "ETF", R: "REIT" };
+const mkLabel = m => MKL[m] || ("東" + (m || ""));
 const secOf = c => (c && S.meta[c] && S.meta[c].sector) || (c && S.lmap && (S.lmap.get(c) || [])[3]) || "";
 const sizeOf = c => S.hasMcap ? capOf(c) : ((c && S.meta[c] && +S.meta[c].tv) || 0);
 const capOf = c => (c && S.meta[c] && +S.meta[c].mcap) || 0;
@@ -980,14 +983,15 @@ document.addEventListener("click", e => {
 
 /* ===== スクリーニング ===== */
 S.sf = (() => { try { return JSON.parse(localStorage.getItem("t16sf") || "null") || {}; } catch (e) { return {}; } })();
-const SF_DEF = { buy: 0, sell: 0, ov: "", mkt: "", sort: "cap", c: {}, g: {} };
+const SF_DEF = { buy: 0, sell: 0, ov: "", mk: [], sort: "cap", c: {}, g: {} };
+const SF_MKTS = [["P", "プライム"], ["S", "スタンダード"], ["G", "グロース"], ["T", "TOKYO PRO"], ["E", "ETF・ETN"], ["R", "REIT・インフラ"]];
 const SF_COMBO = ["移動平均線＋MACD", "ボリンジャー＋RSI", "一目均衡表＋MACD", "移動平均線＋出来高", "MACD＋RSI"];
 async function loadScreen() {
   if (S.scr !== undefined) return; S.scr = "loading";
   try { const r = await fetch("data/screen.json", { cache: "no-cache" }); S.scr = r.ok ? await r.json() : null; } catch (e) { S.scr = null; }
   if (location.hash === "#screen") render();
 }
-function sfGet() { const o = { ...SF_DEF, ...S.sf, c: { ...(S.sf.c || {}) }, g: { ...(S.sf.g || {}) } }; delete o.f; return o; }
+function sfGet() { const o = { ...SF_DEF, ...S.sf, c: { ...(S.sf.c || {}) }, g: { ...(S.sf.g || {}) }, mk: Array.isArray(S.sf.mk) ? [...S.sf.mk] : (S.sf.mkt ? [S.sf.mkt] : []) }; delete o.f; delete o.mkt; return o; }
 function sfSave(o) { S.sf = o; try { localStorage.setItem("t16sf", JSON.stringify(o)); } catch (e) {} }
 function screenRows() {
   const sc = S.scr; if (!sc || !sc.d) return [];
@@ -1004,7 +1008,7 @@ function screenRows() {
     for (const k in f.g) if (f.g[k] && !off.has(+k) && sg[+k] !== f.g[k]) { ok = false; break; }
     if (!ok) continue;
     const x = S.lmap && S.lmap.get(code); const mk = x ? x[2] : "";
-    if (f.mkt && mk !== f.mkt) continue;
+    if (f.mk.length && !f.mk.includes(mk)) continue;
     out.push({ code, name: x ? x[1] : code, mk, sg, b, s, px, chg, vr, cap: sizeOf(code) });
   }
   const key = { cap: r => r.cap, buy: r => r.b - r.s, sell: r => r.s - r.b, chg: r => r.chg, vol: r => r.vr }[f.sort] || (r => r.cap);
@@ -1015,7 +1019,7 @@ function screenResults() {
   if (!S.scr) return `<p class="note">条件検索用のデータがまだありません（平日16時過ぎの更新後に作られます）。</p>`;
   const rows = screenRows(), off = new Set(T16.getOff()), have = new Set(S.items.map(i => i.code));
   const list = rows.slice(0, 100).map(r => `<button type="button" class="scr-r" data-open="${esc(r.code)}">
-    <span class="scr-n"><b>${esc(r.name)}</b><small>${esc(r.code)} ${r.mk === "T" ? "TPM" : "東" + esc(r.mk)}${have.has(r.code) ? "・登録済み" : ""}</small></span>
+    <span class="scr-n"><b>${esc(r.name)}</b><small>${esc(r.code)} ${esc(mkLabel(r.mk))}${have.has(r.code) ? "・登録済み" : ""}</small></span>
     <span class="scr-p"><b>${fp(r.px)}</b><small class="${r.chg > 0 ? "up" : r.chg < 0 ? "dn" : ""}">${r.chg > 0 ? "+" : ""}${r.chg.toFixed(2)}%</small></span>
     <span class="scr-l">${[...r.sg].map((c, i) => off.has(i) ? "" : `<i class="${c}"></i>`).join("")}</span>
     <span class="scr-c">買${r.b}・売${r.s}${r.vr >= 1.5 ? `・出来高${r.vr.toFixed(1)}倍` : ""}</span></button>`).join("");
@@ -1030,19 +1034,19 @@ const SF_PRESETS = [
   ["dip", "売られすぎから反発", () => ({ c: { 1: "b" }, sort: "cap" })],
   ["gc", "上昇トレンド入り", () => ({ c: { 0: "b" }, sort: "cap" })]
 ];
-const sfNorm = o => { const f = { ...SF_DEF, ...o, c: { ...(o.c || {}) }, g: { ...(o.g || {}) } }; delete f.f; for (const k in f.c) if (!f.c[k]) delete f.c[k]; for (const k in f.g) if (!f.g[k]) delete f.g[k]; return JSON.stringify(f); };
+const sfNorm = o => { const f = { ...SF_DEF, ...o, c: { ...(o.c || {}) }, g: { ...(o.g || {}) }, mk: [...(o.mk || [])].sort() }; delete f.f; delete f.mkt; for (const k in f.c) if (!f.c[k]) delete f.c[k]; for (const k in f.g) if (!f.g[k]) delete f.g[k]; return JSON.stringify(f); };
 function screenView() {
   const f = sfGet(), N = T16.NAMES.length - T16.getOff().length;
   const opt = (v, cur, l) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${l}</option>`;
   const nums = cur => Array.from({ length: N + 1 }, (_, i) => opt(i, cur, i ? `${i}個以上（${N}個中）` : "こだわらない")).join("");
   const curK = sfNorm(f), act = SF_PRESETS.find(([, , g]) => sfNorm(g(N)) === curK);
-  const nDet = (f.buy ? 1 : 0) + (f.sell ? 1 : 0) + (f.ov ? 1 : 0) + (f.mkt ? 1 : 0) + Object.values(f.c).filter(Boolean).length + Object.values(f.g).filter(Boolean).length;
+  const nDet = (f.buy ? 1 : 0) + (f.sell ? 1 : 0) + (f.ov ? 1 : 0) + (f.mk.length ? 1 : 0) + Object.values(f.c).filter(Boolean).length + Object.values(f.g).filter(Boolean).length;
   const offS = new Set(T16.getOff());
   const det = `<div class="scr-f">
     <label><span>買いサインの数</span><select data-sf="buy">${nums(f.buy)}</select></label>
     <label><span>売りサインの数</span><select data-sf="sell">${nums(f.sell)}</select></label>
     <label><span>総合判定</span><select data-sf="ov">${opt("", f.ov, "こだわらない")}${opt("b", f.ov, "買い寄り")}${opt("s", f.ov, "売り寄り")}</select></label>
-    <label><span>市場</span><select data-sf="mkt">${opt("", f.mkt, "すべて")}${opt("P", f.mkt, "プライム")}${opt("S", f.mkt, "スタンダード")}${opt("G", f.mkt, "グロース")}</select></label>
+    <div class="scr-mk"><span>検索対象市場</span><div class="scr-chips">${SF_MKTS.map(([k, l]) => `<button type="button" data-sfm="${k}" class="chip${!f.mk.length || f.mk.includes(k) ? " on" : ""}">${l}</button>`).join("")}</div><span class="note">${f.mk.length ? "" : "すべての市場が対象です。"}タップで対象から外す・戻す</span></div>
   </div>
   <h4 class="scr-sh">組み合わせシグナル <span class="note">タップで 買い → 売り → 解除</span></h4>
   <div class="scr-chips">${SF_COMBO.map((n, i) => `<button type="button" data-sfc="${i}" class="chip${f.c[i] ? " on " + f.c[i] : ""}">${n}${f.c[i] === "b" ? "：買い" : f.c[i] === "s" ? "：売り" : ""}</button>`).join("")}</div>
@@ -1061,6 +1065,8 @@ const scrPaint = () => { const v = document.getElementById("view"); if (location
 document.addEventListener("change", e => { const el = e.target.closest && e.target.closest("[data-sf]"); if (!el) return; const f = sfGet(); const k = el.dataset.sf; f[k] = ["buy", "sell"].includes(k) ? +el.value : el.value; sfSave(f); scrPaint(); });
 document.addEventListener("click", async e => {
   const c = e.target.closest("[data-sfc]"), fl = e.target.closest("[data-sfg]"), rs = e.target.closest("[data-sfreset]"), op = e.target.closest("[data-open]");
+  const mkb = e.target.closest("[data-sfm]");
+  if (mkb) { const f = sfGet(), k = mkb.dataset.sfm, all = SF_MKTS.map(x => x[0]); let cur = f.mk.length ? f.mk : all; cur = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k]; f.mk = !cur.length || cur.length === all.length ? [] : all.filter(x => cur.includes(x)); sfSave(f); scrPaint(); return; }
   const pr = e.target.closest("[data-sfp]");
   if (pr) { const N = T16.NAMES.length - T16.getOff().length, x = SF_PRESETS.find(p => p[0] === pr.dataset.sfp), f = sfGet(); sfSave(x && sfNorm(x[2](N)) !== sfNorm(f) ? JSON.parse(sfNorm(x[2](N))) : {}); scrPaint(); return; }
   if (c) { const f = sfGet(), i = c.dataset.sfc; f.c[i] = !f.c[i] ? "b" : f.c[i] === "b" ? "s" : ""; sfSave(f); scrPaint(); }
