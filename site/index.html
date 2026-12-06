@@ -1278,10 +1278,26 @@ document.addEventListener("change", e => {
   const P = window.T16Push; const conds = [...document.querySelectorAll("input[data-pc]")].filter(x => x.checked).map(x => x.dataset.pc);
   if (P) P.setConds(conds).catch(() => {});
 });
+function acctBox() {
+  const A = window.T16Acct, u = A && A.user();
+  const body = u
+    ? `<p class="note">${esc(u.email || u.name || "Googleアカウント")} でログイン中です。登録銘柄はアカウントに保存され、ほかの端末でログインしても同じ一覧になります。</p><button type="button" id="acctout" class="thrst">ログアウト</button>`
+    : `<p class="note">Googleでログインすると、登録銘柄がアカウントに保存され、ほかの端末でも同じ一覧になります。今この端末に登録している銘柄も引き継がれます。</p><button type="button" id="acctin" class="pushbtn">Googleでログイン</button>`;
+  return `<div class="thbox"><h4>アカウント</h4>${body}${S.acctMsg ? `<p class="note pmsg">${esc(S.acctMsg)}</p>` : ""}</div>`;
+}
+window.T16AcctChanged = () => drawRules();
+document.addEventListener("click", async e => {
+  const i = e.target.closest("#acctin"), o = e.target.closest("#acctout"); if (!i && !o) return;
+  const A = window.T16Acct; if (!A) return;
+  S.acctMsg = i ? "ログイン中…" : ""; drawRules();
+  try { if (i) { await A.login(); S.acctMsg = "ログインしました。登録銘柄をアカウントと同期しています。"; } else { await A.logout(); S.acctMsg = "ログアウトしました。この端末の一覧はそのまま残ります。"; } }
+  catch (x) { S.acctMsg = "うまくいきませんでした（" + (x.code || x.message) + "）"; }
+  drawRules();
+});
 function rulesBox() {
   const th = T16.getTH(), off = new Set(T16.getOff()), dirty = off.size > 0 || Object.keys(T16.DEF).some(k => th[k] !== T16.DEF[k]), rs = T16.rules();
   const inp = k => `<input type="number" inputmode="decimal" step="any" class="thi${th[k] !== T16.DEF[k] ? " chg" : ""}" data-th="${k}" value="${th[k]}">`;
-  return `<h3 class="dlgh">設定</h3><div class="ru useall"><label class="use"><input type="checkbox" data-useall="${off.size ? 1 : 0}"${off.size ? "" : " checked"}${off.size && off.size < T16.NAMES.length ? " data-mixed" : ""}><b>すべて</b></label><span class="note">（${T16.NAMES.length - off.size}/${T16.NAMES.length}個を使用中）</span></div>${off.size >= T16.NAMES.length ? `<p class="usewarn">指標が1つも選ばれていません。使う指標にチェックを入れてください。</p>` : ""}<div class="rl">${T16.NAMES.map((n, i) => `<div class="ru${off.has(i) ? " off" : ""}"><label class="use"><input type="checkbox" data-use="${i}"${off.has(i) ? "" : " checked"}><b>${n}</b></label>（${esc(rs.R[i][0])}）<span class="rt">${esc(rs.R[i][1])}</span></div>`).join("")}
+  return `<h3 class="dlgh">設定</h3>${acctBox()}<div class="ru useall"><label class="use"><input type="checkbox" data-useall="${off.size ? 1 : 0}"${off.size ? "" : " checked"}${off.size && off.size < T16.NAMES.length ? " data-mixed" : ""}><b>すべて</b></label><span class="note">（${T16.NAMES.length - off.size}/${T16.NAMES.length}個を使用中）</span></div>${off.size >= T16.NAMES.length ? `<p class="usewarn">指標が1つも選ばれていません。使う指標にチェックを入れてください。</p>` : ""}<div class="rl">${T16.NAMES.map((n, i) => `<div class="ru${off.has(i) ? " off" : ""}"><label class="use"><input type="checkbox" data-use="${i}"${off.has(i) ? "" : " checked"}><b>${n}</b></label>（${esc(rs.R[i][0])}）<span class="rt">${esc(rs.R[i][1])}</span></div>`).join("")}
   <div>${rs.ov}</div>
   <div class="thbox"><h4>基準値</h4>
   ${TH_UI.map(([i, fs]) => `<div class="thr${off.has(i) ? " off" : ""}"><b>${i < 0 ? "総合" : T16.NAMES[i]}</b><span>${fs.map(([p, k, sfx]) => `<label>${p ? `<span>${p}</span>` : ""}${inp(k)}<span>${sfx}</span></label>`).join("")}</span></div>`).join("")}
@@ -1694,8 +1710,16 @@ async function saveItems(items) {
   try { localStorage.setItem("t16watch", JSON.stringify(items)); } catch (e) {}
   S.items = items; for (const i of items) if (i.code) watchCode(i.code); render();
   if (window.T16Push) window.T16Push.sync(items.map(i => i.code).filter(Boolean)).catch(() => {});
+  if (window.T16Cloud) window.T16Cloud.save(items).catch(x => console.warn("cloud save", x));
   return true;
 }
+// アカウントに保存された一覧で置き換える（クラウド→端末。クラウドへは書き戻さない）
+window.T16GetItems = () => { if (S.loaded || S.items.length) return S.items; try { return JSON.parse(localStorage.getItem("t16watch") || "null") || []; } catch (e) { return []; } };
+window.T16SetItems = items => {
+  try { localStorage.setItem("t16watch", JSON.stringify(items)); } catch (e) {}
+  S.items = items; for (const i of items) if (i.code && S.meta[i.code]) watchCode(i.code); render();
+  if (window.T16Push) window.T16Push.sync(items.map(i => i.code).filter(Boolean)).catch(() => {});
+};
 
 document.addEventListener("submit", async ev => {
   if (ev.target.id !== "addf") return;
@@ -1848,9 +1872,9 @@ function applyIndex(ix) {
   render();
 }
 (async () => {
-  let saved = null; try { saved = JSON.parse(localStorage.getItem("t16watch") || "null"); } catch (e) {}
   try {
     const ix = await (await fetch("data/index.json", { cache: "no-cache" })).json();
+    let saved = null; try { saved = JSON.parse(localStorage.getItem("t16watch") || "null"); } catch (e) {}
     S.items = Array.isArray(saved) ? saved : [{ id: "7203", q: "7203", code: "7203", name: "トヨタ自動車", added: ix.u }];
     applyIndex(ix); pollLive();
   } catch (e) { S.loaded = true; render(); say("データを読み込めませんでした。通信状況を確認してください", true); }
@@ -2195,6 +2219,7 @@ async function init() {
   let pu = null;
   auth.onAuthStateChanged(fb.A, u => {
     user = u; prof = u ? null : undefined; admin = false; if (pu) { pu(); pu = null; }
+    if (window.T16OnUser) window.T16OnUser(u);
     if (u) fs.getDoc(fs.doc(fb.D, "admins", u.uid)).then(d => { admin = d.exists(); paint(); }).catch(x => { console.warn("admin check", x); });
     if (u) pu = fs.onSnapshot(fs.doc(fb.D, "users", u.uid), d => { prof = d.exists() ? d.data() : {}; paint(); }, () => { prof = {}; paint(); });
     paint();
@@ -2280,6 +2305,51 @@ form.addEventListener("submit", async e => {
   busy = false; paint();
 });
 paint();
+
+// ===== 登録銘柄をGoogleアカウントと同期 =====
+{
+  const WK = "t16wuid";
+  let wun = null, wuid = null;
+  const clean = a => (Array.isArray(a) ? a : []).filter(i => i && typeof i.code === "string" && i.code).slice(0, 300).map(i => ({ code: i.code, name: String(i.name || "").slice(0, 60), added: String(i.added || "") }));
+  const toItems = a => { const ids = {}; for (const i of window.T16GetItems()) if (i.code) ids[i.code] = i.id; return a.map(i => ({ id: ids[i.code] || i.code, q: i.code, code: i.code, name: i.name, added: i.added })); };
+  const key = a => clean(a).map(i => i.code).join(",");
+  window.T16OnUser = async u => {
+    if (wun) { wun(); wun = null; }
+    wuid = u ? u.uid : null;
+    if (window.T16AcctChanged) window.T16AcctChanged();
+    if (!u) return;
+    const { fs, D } = fb, ref = fs.doc(D, "watch", u.uid);
+    try {
+      const d = await fs.getDoc(ref), local = clean(window.T16GetItems());
+      let first = true; try { first = localStorage.getItem(WK) !== u.uid; } catch (e) {}
+      if (!d.exists()) await fs.setDoc(ref, { items: local, ts: fs.serverTimestamp() });
+      else {
+        const c = clean(d.data().items);
+        // この端末で初めてログインしたときは、端末の銘柄をアカウントの一覧に足す（消さない）
+        const have = new Set(c.map(i => i.code)), m = first ? [...c, ...local.filter(i => !have.has(i.code))].slice(0, 300) : c;
+        if (m.length !== c.length) await fs.setDoc(ref, { items: m, ts: fs.serverTimestamp() });
+        if (key(m) !== key(window.T16GetItems())) window.T16SetItems(toItems(m));
+      }
+      try { localStorage.setItem(WK, u.uid); } catch (e) {}
+      if (wuid !== u.uid) return;
+      wun = fs.onSnapshot(ref, s => { if (!s.exists() || s.metadata.hasPendingWrites) return; const c = clean(s.data().items); if (key(c) !== key(window.T16GetItems())) window.T16SetItems(toItems(c)); }, x => console.warn("watch", x));
+    } catch (x) { console.warn("watch sync", x); }
+  };
+  window.T16Cloud = {
+    async save(items) { if (!wuid || !fb) return; const { fs, D } = fb; await fs.setDoc(fs.doc(D, "watch", wuid), { items: clean(items), ts: fs.serverTimestamp() }); }
+  };
+  window.T16Acct = {
+    user: () => { const u = fb && fb.A.currentUser; return u ? { email: u.email, name: u.displayName } : null; },
+    async login() {
+      const { auth, A } = await init(); if (A.currentUser) return A.currentUser;
+      const P = new auth.GoogleAuthProvider();
+      try { return (await auth.signInWithPopup(A, P)).user; } catch (x) { if (/popup/.test(x.code || "")) return auth.signInWithRedirect(A, P); throw x; }
+    },
+    async logout() { const { auth, A } = await init(); try { localStorage.removeItem(WK); } catch (e) {} await auth.signOut(A); }
+  };
+  // 前にログインしていた端末では、開いたときに同期を始める
+  try { if (localStorage.getItem(WK)) init().catch(() => {}); } catch (e) {}
+}
 
 // ===== プッシュ通知の登録 =====
 {
