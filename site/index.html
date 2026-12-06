@@ -779,7 +779,7 @@ function paneSync(i, smooth) {
   const w = $("#panes"); if (!w) return;
   S.pane = i;
   document.querySelectorAll(".ptabs button").forEach(b => b.classList.toggle("on", +b.dataset.pane === i));
-  const ob = document.querySelector(".ptabs button.on"); if (ob) ob.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const ob = document.querySelector(".ptabs button.on"), tb = ob && ob.parentElement; if (ob && (ob.offsetLeft < tb.scrollLeft || ob.offsetLeft + ob.offsetWidth > tb.scrollLeft + tb.clientWidth)) tb.scrollLeft = ob.offsetLeft - 16;
   if (smooth !== null) w.scrollTo({ left: i * w.clientWidth, behavior: smooth ? "smooth" : "auto" });
   paneFit();
 }
