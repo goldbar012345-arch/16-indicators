@@ -15,7 +15,14 @@ service cloud.firestore {
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 500
         && request.resource.data.ts == request.time;
-      allow update, delete: if false;
+      // 消せるのは運営者（admins に登録したアカウント）だけ。直すことは誰にもできない
+      allow delete: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow update: if false;
+    }
+    // 運営者の一覧。Firebaseの画面からだけ登録できる
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
     }
     // 通報: 誰も読めない（運営者がFirebaseの画面で確認）。同じ人が同じ書き込みを通報できるのは1回
     match /reports/{id} {
