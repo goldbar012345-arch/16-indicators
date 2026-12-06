@@ -637,19 +637,32 @@ function kanaKeys(x) {
   const nm = nz(x[1]), k = [kn(nm)];
   if (/[a-z&]/.test(nm)) k.push(kn(nm.replace(/[a-z&]/g, ch => LETTER[ch])));
   const y = S.yomi && S.yomi[x[0]]; if (y) k.push(kn(y));
+  (ALIAS[x[0]] || []).forEach(a => k.push(kn(a)));
   return (x.k = k);
 }
+// 略称・通称（並びが名前に含まれない有名どころだけ。それ以外は subseq で拾う）
+const ALIAS = { "7267": ["ホンダ", "Honda"], "9201": ["JAL", "日航"], "9202": ["全日空"], "9020": ["JR東日本"], "9022": ["JR東海"], "9021": ["JR西日本"], "9142": ["JR九州"],
+  "6701": ["NEC"], "2914": ["JT"], "5401": ["新日鉄", "日鉄"], "6594": ["日本電産"], "9432": ["日本電信電話"], "8306": ["MUFG", "三菱UFJ"], "8316": ["SMFG", "三井住友"],
+  "8411": ["みずほ"], "6301": ["コマツ"], "7751": ["キャノン"], "4689": ["ヤフー", "LINE"], "3382": ["セブンイレブン", "セブンアイ", "セブン&アイ"], "9983": ["ユニクロ", "ファストリ"],
+  "9433": ["au"], "2413": ["M3"], "2432": ["DeNA", "ディーエヌエー"], "7013": ["石川島播磨"], "4661": ["ディズニー"], "8001": ["伊藤忠"], "8053": ["住商"], "9501": ["東電"],
+  "9503": ["関電"], "9502": ["中電"], "6501": ["日立"], "6752": ["パナ"], "6758": ["ソニー"], "7203": ["トヨタ"], "9984": ["ソフトバンクG", "SBG"], "8035": ["東エレ", "TEL"],
+  "5801": ["古河電工"], "5802": ["住友電工"], "4063": ["信越化学"], "4502": ["武田"], "7011": ["三菱重工"], "7012": ["川重", "川崎重工"], "6146": ["ディスコ"], "6857": ["アドテスト"] };
+// 略称を拾う：先頭の字が同じで、入力した字が名前の中に順番どおり全部出てくる（例：古河電工 → 古河電気工業）
+const subseq = (q, n) => { if (q.length < 2 || q[0] !== n[0]) return false; let i = 0; for (const ch of n) { if (ch === q[i] && ++i === q.length) return true; } return false; };
 function sugs(q) {
   q = nz(q); if (!q || !S.list) return [];
   const qk = kn(q), kana = /^[ぁ-んー]+$/.test(qk);
-  const a = [], b = [], c = [];
+  const a = [], b = [], c = [], d = [];
   for (const x of S.list) {
     const n = x.n || (x.n = nz(x[1]));
+    const al = x.al || (x.al = (ALIAS[x[0]] || []).map(nz));
     if (x[0].toLowerCase().startsWith(q)) a.push(x);
-    else if (n.startsWith(q) || (kana && kanaKeys(x).some(k => k.startsWith(qk))) || (window.T16EN && window.T16EN[x[0]] && nz(window.T16EN[x[0]]).startsWith(q))) b.push(x);
+    else if (n.startsWith(q) || al.some(v => v.startsWith(q)) || (kana && kanaKeys(x).some(k => k.startsWith(qk))) || (window.T16EN && window.T16EN[x[0]] && nz(window.T16EN[x[0]]).startsWith(q))) b.push(x);
     else if (n.includes(q) || (kana && qk.length > 1 && kanaKeys(x).some(k => k.includes(qk))) || (q.length > 1 && window.T16EN && window.T16EN[x[0]] && nz(window.T16EN[x[0]]).includes(q))) c.push(x);
+    else if (subseq(q, n) || (kana && qk.length > 2 && kanaKeys(x).some(k => subseq(qk, k)))) d.push(x);
   }
-  return [...a, ...b, ...c].map((x, i) => [x, sizeOf(x[0]), i]).sort((p, q) => q[1] - p[1] || p[2] - q[2]).slice(0, 8).map(v => v[0]);
+  const bySize = arr => arr.map((x, i) => [x, sizeOf(x[0]), i]).sort((p, q) => q[1] - p[1] || p[2] - q[2]).map(v => v[0]);
+  return [...bySize([...a, ...b, ...c]), ...bySize(d)].slice(0, 8);
 }
 function sugHTML() {
   if (!S.sugOpen) return "";
