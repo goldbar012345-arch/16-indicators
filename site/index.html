@@ -1889,7 +1889,8 @@ document.addEventListener("input", ev => { if (ev.target.id !== "q") return; con
 document.addEventListener("focusin", ev => { if (ev.target.id === "q" && S.qv) { S.sugOpen = true; updSug(); } });
 render();
 setInterval(() => { fetch("data/index.json", { cache: "no-cache" }).then(r => r.json()).then(ix => { if (ix.u !== S.ixu) { S.cd = {}; applyIndex(ix); } }).catch(() => {}); }, 10 * 60e3);
-const GH = "goldbar012345-arch/16-indicators";
+// リポジトリ名はサイトのURLから決める（github.io/<リポジトリ名>/）。名前を変えても動くように
+const GH = (() => { const m = location.hostname.match(/^([^.]+)\.github\.io$/), r = location.pathname.split("/")[1]; return m && r ? `${m[1]}/${r}` : "goldbar012345-arch/sterling-indicators"; })();
 async function pollLive() {
   if (document.hidden) return;
   try {

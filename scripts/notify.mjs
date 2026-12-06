@@ -7,7 +7,8 @@ import { loadT16, dec, toBars, ROOT } from "./engine.mjs";
 import { vapidFrom } from "./vapid.mjs";
 const SA = process.env.FIREBASE_SA;
 if (!SA) { console.log("FIREBASE_SA がないので通知はスキップ"); process.exit(0); }
-const SITE = process.env.SITE_URL || "https://goldbar012345-arch.github.io/16-indicators/";
+const [GH_OWNER, GH_REPO] = (process.env.GITHUB_REPOSITORY || "goldbar012345-arch/sterling-indicators").split("/");
+const SITE = process.env.SITE_URL || `https://${GH_OWNER}.github.io/${GH_REPO}/`;
 const { default: webpush } = await import("web-push");
 const V = vapidFrom(SA), sa = V.sa;
 webpush.setVapidDetails("mailto:noreply@example.com", V.publicKey, V.privateKey);
