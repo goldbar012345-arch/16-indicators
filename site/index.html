@@ -814,17 +814,18 @@ function analyze(code) {
   let live = !!(meta && meta.live);
   const lq = S.live && S.live.q && S.live.q[code];
   if (lq && meta) {
-    const t = new Date((lq[0] + 9 * 3600) * 1000), d = t.toISOString().slice(0, 10);
+    const us = isUS(code), off = us ? (usDST(new Date(lq[0] * 1000)) ? -4 : -5) * 3600 : 9 * 3600; // 米国株はニューヨーク時間
+    const t = new Date((lq[0] + off) * 1000), d = t.toISOString().slice(0, 10);
     const b = { d, o: lq[1], h: lq[2], l: lq[3], c: lq[4], v: lq[5] || 0 }, last = bars[bars.length - 1];
     if (!last || d > last.d) bars.push(b); else if (d === last.d) bars[bars.length - 1] = b;
     if (!last || d >= last.d) {
       const hm = t.getUTCHours() * 100 + t.getUTCMinutes();
-      live = hm < 1530;
-      meta.asof = `${t.getUTCMonth() + 1}/${t.getUTCDate()} ` + (live ? `${t.getUTCHours()}:${String(t.getUTCMinutes()).padStart(2, "0")}時点` : "終値");
+      live = hm < (us ? 1600 : 1530);
+      meta.asof = `${t.getUTCMonth() + 1}/${t.getUTCDate()} ` + (live ? `${t.getUTCHours()}:${String(t.getUTCMinutes()).padStart(2, "0")}時点${us ? "（NY時間）" : ""}` : "終値");
       meta.live = live; meta.updated = S.live.t;
     }
   }
-  if (isUS(code) && meta && bars.length) { const d = bars[bars.length - 1].d; meta.asof = `${+d.slice(5, 7)}/${+d.slice(8, 10)} 終値`; } // 米国株は現地の日付
+  if (isUS(code) && meta && bars.length && !live) { const d = bars[bars.length - 1].d; meta.asof = `${+d.slice(5, 7)}/${+d.slice(8, 10)} 終値`; } // 米国株は現地の日付
   const p52 = bars.slice(-251, -1), ext = { h52: Math.max(...p52.map(b => b.h)), l52: Math.min(...p52.map(b => b.l)), w52: p52.length };
   S.full = S.full || {}; S.full[code] = bars;
   bars = bars.slice(-160);
@@ -2075,7 +2076,7 @@ function applyIndex(ix) {
     [/(\d+)本線/g, "$1-bar MA"],
     [/(\d+)日間/g, "$1 days"],
     [/（(\d+)日中(\d+)日上昇）/g, " ($2 of $1 days up)"], [/（(\d+)日前比）/g, " (vs $1 days ago)"],
-    [/(\d+)\/(\d+) (\d+):(\d+)時点/g, "$1/$2 $3:$4"],
+    [/(\d+)\/(\d+) (\d+):(\d+)時点（NY時間）/g, "$1/$2 $3:$4 New York"], [/(\d+)\/(\d+) (\d+):(\d+)時点/g, "$1/$2 $3:$4"],
     [/(\d+)日分（90日分そろうと判定します）/g, "$1 days of data (judged once 90 days are available)"],
     [/(\d+)本しかありません（90本以上必要）/g, "only $1 bars (90+ needed)"],
     [/東([PSG])\b/g, "TSE-$1"],

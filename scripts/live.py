@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """During trading hours, fetch quotes for every stock about once a minute and
 force-push them as live.json to the `live` branch (one commit, no history).
-usage: python3 scripts/live.py END_HHMM   (JST; stops at that time)"""
+usage: python3 scripts/live.py END_HHMM [us H0-H1]
+  日本株: END_HHMM は日本時間。米国株 (us): END_HHMM はニューヨーク時間で、H0〜H1時の間に始まった実行だけ動く
+  （夏時間と冬時間の両方の時刻に起動しておき、合わない方はすぐ終わる）。
+live.json は日本株と米国株の両方の最新値を持つ（相手側の値は前回の live.json から引き継ぐ）。"""
 import json, os, subprocess, sys, time, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_all import ROOT
-from sym import sym, code_of, is_us
+from sym import sym, code_of, is_us, rnd
 import http.cookiejar, urllib.request, urllib.parse
+from zoneinfo import ZoneInfo
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
 FIELDS = "regularMarketTime,regularMarketOpen,regularMarketDayHigh,regularMarketDayLow,regularMarketPrice,regularMarketVolume"
@@ -42,7 +46,7 @@ def quotes(op, crumb, codes):
                 continue
             if None in v[:5] or not v[1]:
                 continue
-            out[code_of(x["symbol"])] = [int(v[0])] + [r2(float(a)) for a in v[1:5]] + [int(v[5])]
+            out[code_of(x["symbol"])] = [int(v[0])] + [rnd(code_of(x["symbol"]), float(a)) for a in v[1:5]] + [int(v[5])]
         time.sleep(0.3)
     return out
 
@@ -53,9 +57,15 @@ def git(*a, cwd):
 
 def main():
     end = sys.argv[1] if len(sys.argv) > 1 else "1535"
-    # 米国株は東京の取引時間と重ならないので、場中の速報は日本の銘柄だけ
-    codes = [x[0] for x in json.load(open(os.path.join(ROOT, "site", "stocks.json"), encoding="utf-8"))]
-    codes = [c for c in codes if not is_us(c)]
+    us = len(sys.argv) > 2 and sys.argv[2] == "us"
+    TZ = ZoneInfo("America/New_York") if us else JST
+    if us:
+        h0, h1 = (int(v) for v in (sys.argv[3] if len(sys.argv) > 3 else "9-16").split("-"))
+        if not h0 <= datetime.datetime.now(TZ).hour < h1:
+            print("not this run's hour in New York:", datetime.datetime.now(TZ).strftime("%H:%M")); return
+    allc = [x[0] for x in json.load(open(os.path.join(ROOT, "site", "stocks.json"), encoding="utf-8"))]
+    codes = [c for c in allc if is_us(c) == us]
+    other = set(allc) - set(codes)
     wt = os.path.join(ROOT, "_live")
     os.makedirs(wt, exist_ok=True)
     git("init", "-q", "-b", "live", cwd=wt)
@@ -68,34 +78,56 @@ def main():
     if hdr:
         k, v = hdr.split(" ", 1)
         git("config", k, v, cwd=wt)
+    # 前回の live ブランチの中身を引き継ぐ: 相手側（日本株なら米国株）の最新値と、今日すでに集めた分足のもと（m/）
+    keep = {}; prev_m = {}
+    try:
+        git("fetch", "-q", "--depth", "1", "origin", "live", cwd=wt)
+        git("checkout", "FETCH_HEAD", "--", ".", cwd=wt)
+        j = json.load(open(os.path.join(wt, "live.json")))
+        keep = {c: v for c, v in (j.get("q") or {}).items() if c in other}
+        md = os.path.join(wt, "m")
+        for f in os.listdir(md) if os.path.isdir(md) else []:
+            c = f[:-5]
+            try:
+                prev_m[c] = json.load(open(os.path.join(md, f)))
+            except Exception:
+                pass
+    except Exception as e:
+        print("previous live branch not loaded:", e)
+    print("codes", len(codes), "kept quotes", len(keep), "kept m/ files", len(prev_m))
     op, crumb = session()
     n = 0; fails = 0
     hist = {}  # code -> [[quote_time, price, cum_volume], ...] for today
-    day = None; last_flush = 0
+    day = datetime.datetime.now(TZ).strftime("%Y-%m-%d"); last_flush = 0
+    for c, mj in prev_m.items():
+        if c in codes and mj.get("d") == day and isinstance(mj.get("s"), list):
+            hist[c] = mj["s"]
+        elif c in codes:
+            os.remove(os.path.join(wt, "m", f"{c}.json"))  # 前の日の分は消す
     os.makedirs(os.path.join(wt, "m"), exist_ok=True)
-    while datetime.datetime.now(JST).strftime("%H%M") < end:
+    while datetime.datetime.now(TZ).strftime("%H%M") < end:
         t0 = time.time()
         try:
             q = quotes(op, crumb, codes)
             if len(q) < len(codes) * 0.3:
                 raise RuntimeError(f"only {len(q)} quotes")
-            today = datetime.datetime.now(JST).strftime("%Y-%m-%d")
+            today = datetime.datetime.now(TZ).strftime("%Y-%m-%d")
             if today != day:
                 hist = {}; day = today
             for c, v in q.items():
-                if datetime.datetime.fromtimestamp(v[0], JST).strftime("%Y-%m-%d") != today:
+                if datetime.datetime.fromtimestamp(v[0], TZ).strftime("%Y-%m-%d") != today:
                     continue
                 h = hist.setdefault(c, [])
                 if not h or h[-1][0] != v[0]:
                     h.append([v[0], v[4], v[5]])
-            if time.time() - last_flush >= 300 or datetime.datetime.now(JST).strftime("%H%M") >= end:
+            if time.time() - last_flush >= 300 or datetime.datetime.now(TZ).strftime("%H%M") >= end:
                 for c, h in hist.items():
                     with open(os.path.join(wt, "m", f"{c}.json"), "w") as f:
                         json.dump({"d": today, "s": h}, f, separators=(",", ":"))
-                git("add", "m", cwd=wt)
+                git("add", "-A", "m", cwd=wt)
                 last_flush = time.time()
             with open(os.path.join(wt, "live.json"), "w") as f:
-                json.dump({"t": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "q": q}, f, separators=(",", ":"))
+                json.dump({"t": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "q": {**keep, **q}}, f, separators=(",", ":"))
             git("add", "live.json", cwd=wt)
             git("commit", "-q", *(["--amend"] if n else []), "-m", "live", cwd=wt)
             git("push", "-q", "-f", "origin", "HEAD:live", cwd=wt)
