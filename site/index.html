@@ -1695,9 +1695,9 @@ function needQuote(no) {
 }
 function qbox(no, cls) {
   const q = findNo(no);
-  if (!q) { needQuote(no); return `<div class="bq ${cls || ""}" data-jump="${no}"><span class="note">No.${no} 読み込み中…</span></div>`; }
-  if (q.gone) return `<div class="bq ${cls || ""}"><span class="note">No.${no} この書き込みは削除されました</span></div>`;
-  return `<div class="bq ${cls || ""}" data-jump="${no}"><div class="bqh"><b>${esc(q.name || "名無し")}</b>${tag(q.uid)}<span class="note">No.${no}</span></div><div class="bqt">${esc(q.text)}</div></div>`;
+  if (!q) { needQuote(no); return `<div class="bq ${cls || ""}" data-jump="${no}"><span class="note">${no} 読み込み中…</span></div>`; }
+  if (q.gone) return `<div class="bq ${cls || ""}"><span class="note">${no} この書き込みは削除されました</span></div>`;
+  return `<div class="bq ${cls || ""}" data-jump="${no}"><div class="bqh"><b>${esc(q.name || "名無し")}</b>${tag(q.uid)}<span class="note">${no}</span></div><div class="bqt">${esc(q.text)}</div></div>`;
 }
 function paint() {
   const hasName = !!(prof && prof.name);
@@ -1709,7 +1709,7 @@ function paint() {
   qprev.innerHTML = quote ? `<div class="bqw">${qbox(quote)}<button type="button" class="bqx" aria-label="引用をやめる">×</button></div>` : "";
   const bl = blocked();
   const vis = posts === null ? null : posts.filter(p => !bl.has(p.uid));
-  list.innerHTML = vis === null ? `<p class="note">読み込み中…</p>` : vis.length ? vis.map(p => `<div class="bpost" id="bp${p.no || ""}"><div class="bh">${p.no ? `<span class="bno">No.${p.no}</span>` : ""}<i>${esc((p.name || "?").slice(0, 1))}</i><b>${esc(p.name || "名無し")}</b>${tag(p.uid)}<span class="note bts">${when(p.ts)}</span>${admin ? (delAsk === p.id ? `<button type="button" class="badel on" data-id="${esc(p.id)}">本当に削除</button>` : `<button type="button" class="badel" data-id="${esc(p.id)}">削除</button>`) : ""}${user && p.uid !== user.uid ? (done.has(p.id) ? `<span class="note">通報しました</span>` : `<button type="button" class="brep" data-id="${esc(p.id)}">通報</button>`) + `<button type="button" class="bblock" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}">ブロック</button>` : ""}</div><div class="bt">${esc(p.text)}</div>${p.q ? qbox(p.q) : ""}${user && prof && prof.name && p.no ? `<div class="bfoot"><button type="button" class="bquote" data-no="${p.no}">引用する</button></div>` : ""}${rep === p.id ? `<div class="brr"><span class="note">通報の理由：</span>${REASONS.map((r, i) => `<button type="button" class="brs" data-id="${esc(p.id)}" data-r="${i}">${r}</button>`).join("")}<button type="button" class="brx">やめる</button></div>` : ""}</div>`).join("") : `<p class="note">まだ書き込みはありません。</p>`;
+  list.innerHTML = vis === null ? `<p class="note">読み込み中…</p>` : vis.length ? vis.map(p => `<div class="bpost" id="bp${p.no || ""}"><div class="bh">${p.no ? `<span class="bno">${p.no}</span>` : ""}<i>${esc((p.name || "?").slice(0, 1))}</i><b>${esc(p.name || "名無し")}</b>${tag(p.uid)}<span class="note bts">${when(p.ts)}</span>${admin ? (delAsk === p.id ? `<button type="button" class="badel on" data-id="${esc(p.id)}">本当に削除</button>` : `<button type="button" class="badel" data-id="${esc(p.id)}">削除</button>`) : ""}${user && p.uid !== user.uid ? (done.has(p.id) ? `<span class="note">通報しました</span>` : `<button type="button" class="brep" data-id="${esc(p.id)}">通報</button>`) + `<button type="button" class="bblock" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}">ブロック</button>` : ""}</div><div class="bt">${esc(p.text)}</div>${p.q ? qbox(p.q) : ""}${user && prof && prof.name && p.no ? `<div class="bfoot"><button type="button" class="bquote" data-no="${p.no}">引用する</button></div>` : ""}${rep === p.id ? `<div class="brr"><span class="note">通報の理由：</span>${REASONS.map((r, i) => `<button type="button" class="brs" data-id="${esc(p.id)}" data-r="${i}">${r}</button>`).join("")}<button type="button" class="brx">やめる</button></div>` : ""}</div>`).join("") : `<p class="note">まだ書き込みはありません。</p>`;
   const bn = (prof && prof.bnames) || {};
   blk.innerHTML = user && bl.size ? `<details><summary>ブロック中のユーザー（${bl.size}人）</summary>${[...bl].map(u => `<div class="brow"><span>${esc(bn[u] || "")}${tag(u)}</span><button type="button" class="bunb" data-uid="${esc(u)}">解除</button></div>`).join("")}</details>` : "";
 }
