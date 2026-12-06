@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // 銘柄ごとの書き込み番号のカウンター
     match /boards/{code} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['n'])
         && request.resource.data.n == 1
@@ -14,9 +14,9 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/boards/$(code)/posts/$(string(request.resource.data.n)));
       allow delete: if false;
     }
-    // 掲示板の書き込み。番号は1から順番、消せるのは運営者だけ、直すことは誰にもできない
+    // 掲示板の書き込み。読めるのはログインした人だけ。番号は1から順番、消せるのは運営者だけ、直すことは誰にもできない
     match /boards/{code}/posts/{id} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow create: if request.auth != null
         && code.matches('^[0-9A-Z]{4}$')
         && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts', 'no', 'q', 'r'])

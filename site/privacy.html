@@ -44,7 +44,7 @@ a{color:#7fd8c6}
 <h2>3. 本アプリが保存する情報</h2>
 <p>次の情報を、Googleのクラウドデータベース（Cloud Firestore）に保存します。</p>
 <ul>
-<li><b>掲示板の書き込み</b>：本文、ニックネーム、投稿日時、利用者ID。<b>書き込みは誰でも閲覧できる公開情報です。</b>個人情報を書き込まないでください。</li>
+<li><b>掲示板の書き込み</b>：本文、ニックネーム、投稿日時、利用者ID。<b>書き込みは、ログインしたすべての利用者が閲覧できます。</b>個人情報を書き込まないでください。</li>
 <li><b>ニックネームとブロック一覧</b>：ご本人だけが読み書きできます。</li>
 <li><b>登録銘柄と設定</b>（基準値・期間・使う指標）：ご本人だけが読み書きできます。ほかの端末で同じ一覧を表示するために使います。</li>
 <li><b>通知の受け取り先</b>：通知をオンにした端末のプッシュ通知用の宛先情報、通知する銘柄と条件。ご本人だけが読み書きでき、通知を送るためだけに使います。</li>
@@ -105,7 +105,7 @@ a{color:#7fd8c6}
 <h3>3. Information the App stores</h3>
 <p>The following is stored in Google Cloud Firestore:</p>
 <ul>
-<li><b>Message board posts</b>: text, nickname, time, and user ID. <b>Posts are public and can be read by anyone.</b> Please do not post personal information.</li>
+<li><b>Message board posts</b>: text, nickname, time, and user ID. <b>Posts can be read by every signed-in user.</b> Please do not post personal information.</li>
 <li><b>Nickname and block list</b>: readable and writable only by you.</li>
 <li><b>Watchlist and settings</b> (thresholds, periods, indicators in use): readable and writable only by you, used to show the same list on your other devices.</li>
 <li><b>Notification data</b>: the push subscription of each device where you turned on notifications, plus the stocks and conditions to notify. Readable and writable only by you, and used only to send notifications.</li>

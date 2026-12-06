@@ -2319,7 +2319,7 @@ function qbox(no, cls) {
 function paint() {
   const hasName = !!(prof && prof.name) || admin;
   bar.innerHTML = user ? (admin ? `<span class="bme">${tag(user.uid)}</span>` : hasName ? `<span class="bme"><span>名前：</span><b>${esc(prof.name)}</b>${tag(user.uid)}<button type="button" class="bren">変更</button></span>` : `<span></span>`) + `<button type="button" class="bout">ログアウト</button>`
-    : `<span class="note">書き込むにはGoogleでログインしてください。</span><button type="button" class="bin">Googleでログイン</button>`;
+    : `<span class="note">掲示板を見る・書き込むには、Googleでログインしてください。</span><button type="button" class="bin">Googleでログイン</button>`;
   nform.hidden = !user || admin || prof === null || (hasName && !editName);
   form.hidden = !user || !hasName || editName;
   errEl.textContent = err;
@@ -2334,6 +2334,7 @@ function paint() {
   const kids = {}, roots = [];
   for (const x of vis || []) { const r = x.r ? rootOf(x) : x; if (r !== x) (kids[r.no] = kids[r.no] || []).push(x); else roots.push(x); }
   const card = (p, sub, rootNo) => `<div class="${sub ? "bpost bsub" : "bpost"}" id="bp${p.no || ""}"><div class="bh">${p.no ? `<span class="bno">${p.no}</span>` : ""}${admins.has(p.uid) ? "" : `<i>${esc((p.name || "?").slice(0, 1))}</i><b>${esc(p.name || "名無し")}</b>`}${tag(p.uid)}<span class="note bts">${when(p.ts)}</span>${admin ? (delAsk === p.id ? `<button type="button" class="badel on" data-id="${esc(p.id)}">本当に削除</button>` : `<button type="button" class="badel" data-id="${esc(p.id)}">削除</button>`) : ""}${user && p.uid !== user.uid ? (done.has(p.id) ? `<span class="note">通報しました</span>` : `<button type="button" class="brep" data-id="${esc(p.id)}">通報</button>`) + `<button type="button" class="bblock" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}">ブロック</button>` : ""}</div>${p.r && (!sub || p.r !== rootNo) ? `<a class="brl" data-jump="${p.r}">&gt;&gt;${p.r}</a>` : ""}<div class="bt">${esc(p.text)}</div>${p.q ? qbox(p.q) : ""}${user && prof && prof.name && p.no ? `<div class="bfoot"><span class="bsp"></span><button type="button" class="breply" data-no="${p.no}">返信</button><button type="button" class="bquote" data-no="${p.no}">引用する</button></div>` : ""}${rep === p.id ? `<div class="brr"><span class="note">通報の理由：</span>${REASONS.map((r, i) => `<button type="button" class="brs" data-id="${esc(p.id)}" data-r="${i}">${r}</button>`).join("")}<button type="button" class="brx">やめる</button></div>` : ""}</div>`;
+  if (!user) { list.innerHTML = ""; blk.innerHTML = ""; return; }
   list.innerHTML = vis === null ? `<p class="note">読み込み中…</p>` : roots.length ? roots.map(p => `<div class="bthread">${card(p, false)}${kids[p.no] ? `<div class="btree">${kids[p.no].slice().sort((a, b) => a.no - b.no).map(x => card(x, true, p.no)).join("")}</div>` : ""}</div>`).join("") : `<p class="note">まだ書き込みはありません。</p>`;
   const bn = (prof && prof.bnames) || {};
   blk.innerHTML = user && bl.size ? `<details><summary>ブロック中のユーザー（${bl.size}人）</summary>${[...bl].map(u => `<div class="brow"><span>${esc(bn[u] || "")}${tag(u)}</span><button type="button" class="bunb" data-uid="${esc(u)}">解除</button></div>`).join("")}</details>` : "";
@@ -2353,6 +2354,7 @@ async function init() {
   auth.onAuthStateChanged(fb.A, u => {
     user = u; prof = u ? null : undefined; admin = false; if (pu) { pu(); pu = null; }
     if (window.T16OnUser) window.T16OnUser(u);
+    if (cur) sub(cur);
     if (u) fs.getDoc(fs.doc(fb.D, "admins", u.uid)).then(d => { admin = d.exists(); paint(); }).catch(x => { console.warn("admin check", x); });
     if (u) pu = fs.onSnapshot(fs.doc(fb.D, "users", u.uid), d => { prof = d.exists() ? d.data() : {}; paint(); }, () => { prof = {}; paint(); });
     paint();
@@ -2375,7 +2377,8 @@ async function sub(code) {
   if (unsub) { unsub(); unsub = null; }
   posts = null; paint();
   try {
-    const { fs, D } = await init(); if (code !== cur) return;
+    const { fs, D, A } = await init(); if (code !== cur) return;
+    if (!A.currentUser) { posts = []; paint(); return; }  // 掲示板はログインした人だけが見られる
     const q = fs.query(fs.collection(D, "boards", code, "posts"), fs.orderBy("ts", "desc"), fs.limit(100));
     unsub = fs.onSnapshot(q, s => { posts = s.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })); paint(); }, e => { err = "読み込めませんでした（" + e.code + "）"; posts = []; paint(); });
   } catch (e) { err = "掲示板を読み込めませんでした"; posts = []; paint(); }
