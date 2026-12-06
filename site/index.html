@@ -85,9 +85,9 @@ html[lang=en] .rt{margin-left:.35em}
 .ptabs button{position:relative;flex:none;padding:12px 2px 11px;border:0;background:none;color:var(--mute,#9a9fa6);font-weight:500;font-size:16px;cursor:pointer;white-space:nowrap}
 .ptabs button.on{color:var(--ink);font-weight:800}
 .ptabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:#3ecfb2}
-.panes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:flex-start;transition:height .2s;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.panes{display:flex;overflow-x:hidden;touch-action:pan-y;scrollbar-width:none;align-items:flex-start;transition:height .2s;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .panes::-webkit-scrollbar{display:none}
-.pane{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.pane{flex:0 0 100%;min-width:0}
 .pane>h3:first-child{margin-top:4px}
 </style>
 </head>
@@ -926,8 +926,29 @@ function paneSync(i, smooth) {
 function paneBind() {
   const w = $("#panes"); if (!w) return;
   paneSync(S.pane || 0, false);
-  let t = 0;
-  w.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => { const i = Math.round(w.scrollLeft / w.clientWidth); if (i !== S.pane) paneSync(i, null); }, 80); }, { passive: true });
+  // 横スワイプでページ切り替え。はっきり横に動かしたときだけ反応し、縦スクロール中は動かない
+  let sx = 0, sy = 0, st = 0, mode = "", base = 0;
+  w.addEventListener("touchstart", e => {
+    const tg = e.target; mode = "";
+    if (e.touches.length !== 1 || tg.closest(".fig,.ftw,.ptabs,input,textarea,select,.rows")) { mode = "skip"; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); base = (S.pane || 0) * w.clientWidth;
+  }, { passive: true });
+  w.addEventListener("touchmove", e => {
+    if (mode === "skip" || mode === "v") return;
+    const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+    if (!mode) { if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return; mode = Math.abs(dx) > Math.abs(dy) * 2 ? "h" : "v"; if (mode === "v") return; }
+    const max = (w.children.length - 1) * w.clientWidth;
+    let x = base - dx; if (x < 0) x = x / 3; if (x > max) x = max + (x - max) / 3;
+    w.scrollLeft = x;
+  }, { passive: true });
+  const end = e => {
+    if (mode !== "h") { mode = ""; return; }
+    const dx = (e.changedTouches[0] || {}).clientX - sx, fast = Math.abs(dx) / Math.max(1, Date.now() - st) > 0.5;
+    let i = S.pane || 0; if (dx < -w.clientWidth * 0.25 || (fast && dx < -30)) i++; else if (dx > w.clientWidth * 0.25 || (fast && dx > 30)) i--;
+    i = Math.max(0, Math.min(w.children.length - 1, i)); mode = "";
+    paneSync(i, true);
+  };
+  w.addEventListener("touchend", end, { passive: true }); w.addEventListener("touchcancel", end, { passive: true });
   if (window.ResizeObserver) { const ro = new ResizeObserver(paneFit); [...w.children].forEach(c => ro.observe(c)); }
 }
 document.addEventListener("click", e => { const b = e.target.closest(".ptabs button"); if (b) paneSync(+b.dataset.pane, true); });
