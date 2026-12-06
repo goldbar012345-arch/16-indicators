@@ -9,7 +9,7 @@ jobs:
     steps:
       - run: |
           mkdir out; i=0
-          for u in https://www.nse.or.jp/ https://www.nse.or.jp/listing/ https://www.nse.or.jp/listed/ https://www.sse.or.jp/ https://www.sse.or.jp/listing/list https://www.fse.or.jp/ https://www.fse.or.jp/listed/ https://www.fse.or.jp/listed/company.php "https://en.wikipedia.org/w/index.php?title=List_of_S%26P_500_companies&action=raw" "https://en.wikipedia.org/w/index.php?title=Nasdaq-100&action=raw" https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt; do
+          for u in https://www.nse.or.jp/listing/search/ https://www.nse.or.jp/listing/number/ https://www.sse.or.jp/files/web/tandoku-data.xlsx https://www.sse.or.jp/listing https://www.fse.or.jp/market-info/ https://www.fse.or.jp/investors/ https://www.fse.or.jp/english/ https://www.fse.or.jp/corporate-customers/; do
             i=$((i+1)); code=$(curl -sSL -A "Mozilla/5.0" -m 60 -o out/$i.html -w "%{http_code} %{url_effective}" "$u" || true); echo "$i $code $u" | tee -a out/index.txt
           done
       - run: |
