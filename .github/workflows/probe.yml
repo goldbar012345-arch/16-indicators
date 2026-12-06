@@ -1,0 +1,14 @@
+name: 調査用（一時）
+on:
+  workflow_dispatch:
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir out; i=0
+          for u in https://www.nse.or.jp/ https://www.nse.or.jp/listing/ https://www.nse.or.jp/listed/ https://www.sse.or.jp/ https://www.sse.or.jp/listing/list https://www.fse.or.jp/ https://www.fse.or.jp/listed/ https://www.fse.or.jp/listed/company.php "https://en.wikipedia.org/w/index.php?title=List_of_S%26P_500_companies&action=raw" "https://en.wikipedia.org/w/index.php?title=Nasdaq-100&action=raw" https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt; do
+            i=$((i+1)); code=$(curl -sSL -A "Mozilla/5.0" -m 60 -o out/$i.html -w "%{http_code} %{url_effective}" "$u" || true); echo "$i $code $u" | tee -a out/index.txt
+          done
+      - uses: actions/upload-artifact@v4
+        with: {name: probe, path: out}
