@@ -1012,7 +1012,7 @@ function screenRows() {
 }
 function screenResults() {
   if (S.scr === undefined || S.scr === "loading") { loadScreen(); return `<p class="note">読み込み中…</p>`; }
-  if (!S.scr) return `<p class="note">スクリーニング用のデータがまだありません（平日16時過ぎの更新後に作られます）。</p>`;
+  if (!S.scr) return `<p class="note">条件検索用のデータがまだありません（平日16時過ぎの更新後に作られます）。</p>`;
   const rows = screenRows(), off = new Set(T16.getOff()), have = new Set(S.items.map(i => i.code));
   const list = rows.slice(0, 100).map(r => `<button type="button" class="scr-r" data-open="${esc(r.code)}">
     <span class="scr-n"><b>${esc(r.name)}</b><small>${esc(r.code)} ${r.mk === "T" ? "TPM" : "東" + esc(r.mk)}${have.has(r.code) ? "・登録済み" : ""}</small></span>
@@ -1049,7 +1049,7 @@ function screenView() {
   <h4 class="scr-sh">指標ごとのサイン <span class="note">タップで 買い → 売り → 解除</span></h4>
   <div class="scr-chips">${T16.NAMES.map((n, i) => offS.has(i) ? "" : `<button type="button" data-sfg="${i}" class="chip${f.g[i] ? " on " + f.g[i] : ""}">${n}${f.g[i] === "b" ? "：買い" : f.g[i] === "s" ? "：売り" : ""}</button>`).join("")}</div>
   <p class="note">判定は初期の基準値・期間で計算しています。設定で使わないことにした指標は、ここにも数にも入りません。</p>`;
-  return `<a class="back" href="#">← 一覧へ</a><h2 class="scr-h">スクリーニング</h2>
+  return `<a class="back" href="#">← 一覧へ</a><h2 class="scr-h">条件検索</h2>
   <p class="note scr-lead">全銘柄から、条件に合う銘柄を探します。</p>
   <h4 class="scr-sh">よく使う条件</h4>
   <div class="scr-chips">${SF_PRESETS.map(([k, l]) => `<button type="button" data-sfp="${k}" class="chip${act && act[0] === k ? " on b" : ""}">${l}</button>`).join("")}</div>
@@ -1083,14 +1083,14 @@ function listView() {
   const form = `<form class="add" id="addf"><span class="qw"><input id="q" placeholder="銘柄名 or 銘柄コード" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button type="button" id="qx" class="qx" aria-label="入力を消す" hidden>×</button></span><button>追加</button></form>`;
   const formW = `<div class="addw">${form}<div class="sug" id="sug">${sugHTML()}</div></div>`;
   if (!S.loaded) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>読み込み中…</h2></div>`;
-  if (!items.length) return formW + `<div class="bar"><a class="scrb" href="#screen">スクリーニング</a><span></span></div><div class="msg" id="msg"></div><div class="empty"><h2>まず銘柄を追加しよう</h2>
+  if (!items.length) return formW + `<div class="bar"><a class="scrb" href="#screen">条件検索</a><span></span></div><div class="msg" id="msg"></div><div class="empty"><h2>まず銘柄を追加しよう</h2>
     <div>登録した銘柄ごとに、19のテクニカル指標を「買い・売り・中立」で判定して、ランプで並べるで。</div>
     <div class="demo" aria-hidden="true">${"bnbnbnnbnsnbnnsbbnb".split("").map(k => `<i style="background:var(${k === "b" ? "--up" : k === "s" ? "--dn" : "--nt"})"></i>`).join("")}</div>
     <div class="note">↑ ランプの見本（左から 移動平均線 … 52週高値・安値）</div>
     <ol><li>上の欄に「8058」や「三菱商事」と入れて追加</li><li>株価は平日の取引時間中と引け後に自動で更新されます</li><li>カードをタップすると、チャートや判定の中身が見られる</li></ol>
     <div class="legend"><span class="b">買い</span><span class="s">売り</span><span>中立</span></div></div>` + foot();
   const ref = `<div class="ref">${updArea("all", "更新", "16指標アプリを更新して")}<span class="note">${progInfo() ? "" : statusNote()}</span></div>${progHTML()}<div class="msg" id="msg"></div>`;
-  return ref + formW + `<div class="bar"><a class="scrb" href="#screen">スクリーニング</a><div class="seg">${[["add", "登録順"], ["score", "スコア順"], ["sector", "業種別"]].map(([k, l]) => `<button data-sort="${k}"${S.sort === k ? ' class="on" aria-pressed="true"' : ""}>${l}</button>`).join("")}</div></div>`
+  return ref + formW + `<div class="bar"><a class="scrb" href="#screen">条件検索</a><div class="seg">${[["add", "登録順"], ["score", "スコア順"], ["sector", "業種別"]].map(([k, l]) => `<button data-sort="${k}"${S.sort === k ? ' class="on" aria-pressed="true"' : ""}>${l}</button>`).join("")}</div></div>`
     + `<div class="rows"><div class="lh"><span>銘柄名</span><span>現在値</span><span>前日比</span></div>` + bodyRows(items) + `</div>` + `<div class="legend"><span class="b">買い</span><span class="s">売り</span><span>中立</span></div>` + foot();
 }
 const foot = () => "";
@@ -1276,7 +1276,7 @@ const TH_UI = [
   [14, [["", "wrS", "以上で売り"], ["", "wrB", "以下で買い"]]],
   [17, [["", "volX", "倍以上で判定"]]],
   [-1, [["±", "ov", "以上で「優勢」"]]]];
-Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "すべて": "All", "指標が1つも選ばれていません。使う指標にチェックを入れてください。": "No indicators selected. Check the ones you want to use.", "倍以上で判定": "x or more: judge", "基準値・期間を初期値に戻す": "Reset thresholds and periods", "通知": "Notifications", "指標": "Indicators", "アカウント": "Account", "基準値・期間": "Thresholds & periods", "通知をオンにする": "Turn on notifications", "通知をオフにする": "Turn off notifications", "期間": "Periods", "水平線": "H-line", "トレンドライン": "Trendline", "1本消す": "Undo", "全部消す": "Clear", "線を引きたい価格をタップ": "Tap a price", "1点目をタップ": "Tap the 1st point", "2点目をタップ": "Tap the 2nd point", "短期": "Short", "中期": "Mid", "長期": "Long", "シグナル": "Signal", "日": "d", "判定に使う日数です（スクリーニングは初期値で計算）。": "Days used for judgments (the screener uses the defaults).", "以下で買い": "or less: Buy",
+Object.assign(window.T16DYN = window.T16DYN || {}, { "以上で買い（−側で売り）": "or more: Buy (negative side: Sell)", "以上で売り": "or more: Sell", "すべて": "All", "指標が1つも選ばれていません。使う指標にチェックを入れてください。": "No indicators selected. Check the ones you want to use.", "倍以上で判定": "x or more: judge", "基準値・期間を初期値に戻す": "Reset thresholds and periods", "通知": "Notifications", "指標": "Indicators", "アカウント": "Account", "基準値・期間": "Thresholds & periods", "通知をオンにする": "Turn on notifications", "通知をオフにする": "Turn off notifications", "期間": "Periods", "水平線": "H-line", "トレンドライン": "Trendline", "1本消す": "Undo", "全部消す": "Clear", "線を引きたい価格をタップ": "Tap a price", "1点目をタップ": "Tap the 1st point", "2点目をタップ": "Tap the 2nd point", "短期": "Short", "中期": "Mid", "長期": "Long", "シグナル": "Signal", "日": "d", "判定に使う日数です（条件検索は初期値で計算）。": "Days used for judgments (the screener uses the defaults).", "以下で買い": "or less: Buy",
   "以上で買い": "or more: Buy", "以下で売り": "or less: Sell", "%以上で売り": "% or more: Sell", "%以下で買い": "% or less: Buy", "%以上で買い": "% or more: Buy", "%以下で売り": "% or less: Sell",
   "以上で判定": "or more to judge", "一覧から削除": "Remove from list", "以上で「優勢」": "or more: Strong", "スコア": "Score", "総合": "Overall", "基準値": "Thresholds", "設定": "Settings",
   "初期値に戻す": "Reset to defaults", "（変更あり）": " (customized)", "数字を変えると、すべての銘柄の判定にすぐ反映されます（この端末に保存）。": "Changes apply to every stock right away (saved on this device)." });
@@ -2065,7 +2065,7 @@ function applyIndex(ix) {
     ["リストから外す", "Remove from list"],
     ["一目均衡表　これからの雲", "Ichimoku: upcoming cloud"],
     ["判定ルールと設定", "Rules and settings"],
-    ["指標ごとの判定", "Indicator judgments"], ["スクリーニング", "Screener"], ["シグナルの検証", "Signal backtest"], ["検証する", "Run backtest"], ["指標ごとの成績", "By indicator"], ["条件をリセット", "Reset filters"], ["組み合わせシグナル", "Combined signals"], ["その他の条件", "Other filters"],
+    ["指標ごとの判定", "Indicator judgments"], ["条件検索", "Screener"], ["シグナルの検証", "Signal backtest"], ["検証する", "Run backtest"], ["指標ごとの成績", "By indicator"], ["条件をリセット", "Reset filters"], ["組み合わせシグナル", "Combined signals"], ["その他の条件", "Other filters"],
     ["組み合わせシグナル", "Combined signals"], ["定番の2つが同じ向きにそろったときだけ「買」「売」になります。", "Shows Buy/Sell only when both indicators of a classic pair agree."],
     ["移動平均線＋MACD", "MA + MACD"], ["ボリンジャー＋RSI", "Bollinger + RSI"], ["一目均衡表＋MACD", "Ichimoku + MACD"], ["移動平均線＋出来高", "MA + Volume"], ["MACD＋RSI", "MACD + RSI"],
     ["トレンドと期間", "Trend and duration"],
