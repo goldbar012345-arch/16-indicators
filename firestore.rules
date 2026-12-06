@@ -66,13 +66,14 @@ service cloud.firestore {
         && request.resource.data.bnames is map;
       allow delete: if false;
     }
-    // 登録銘柄の一覧（Googleアカウントと同期）。本人だけが読み書きできる
+    // 登録銘柄の一覧と設定（Googleアカウントと同期）。本人だけが読み書きできる
     match /watch/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['items', 'ts'])
-        && request.resource.data.items is list
-        && request.resource.data.items.size() <= 300;
+        && request.resource.data.keys().hasOnly(['items', 'th', 'off', 'ts'])
+        && (!('items' in request.resource.data) || (request.resource.data.items is list && request.resource.data.items.size() <= 300))
+        && (!('th' in request.resource.data) || (request.resource.data.th is map && request.resource.data.th.size() <= 60))
+        && (!('off' in request.resource.data) || (request.resource.data.off is list && request.resource.data.off.size() <= 30));
     }
     // 通知の登録（端末の受け取り先・見る銘柄・条件）。本人だけが読み書きできる。送信は GitHub Actions がサービスアカウントで読む
     match /push/{uid} {

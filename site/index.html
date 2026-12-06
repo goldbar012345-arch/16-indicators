@@ -1281,8 +1281,8 @@ document.addEventListener("change", e => {
 function acctBox() {
   const A = window.T16Acct, u = A && A.user();
   const body = u
-    ? `<p class="note">${esc(u.email || u.name || "Googleアカウント")} でログイン中です。登録銘柄はアカウントに保存され、ほかの端末でログインしても同じ一覧になります。</p><button type="button" id="acctout" class="thrst">ログアウト</button>`
-    : `<p class="note">Googleでログインすると、登録銘柄がアカウントに保存され、ほかの端末でも同じ一覧になります。今この端末に登録している銘柄も引き継がれます。</p><button type="button" id="acctin" class="pushbtn">Googleでログイン</button>`;
+    ? `<p class="note">${esc(u.email || u.name || "Googleアカウント")} でログイン中です。登録銘柄と設定（基準値・期間・使う指標）はアカウントに保存され、ほかの端末でログインしても同じになります。</p><button type="button" id="acctout" class="thrst">ログアウト</button>`
+    : `<p class="note">Googleでログインすると、登録銘柄と設定（基準値・期間・使う指標）がアカウントに保存され、ほかの端末でも同じになります。今この端末に登録している銘柄も引き継がれます。</p><button type="button" id="acctin" class="pushbtn">Googleでログイン</button>`;
   return `<div class="thbox"><h4>アカウント</h4>${body}${S.acctMsg ? `<p class="note pmsg">${esc(S.acctMsg)}</p>` : ""}</div>`;
 }
 window.T16AcctChanged = () => drawRules();
@@ -1306,11 +1306,15 @@ function rulesBox() {
   <p class="note">判定に使う日数です（スクリーニングは初期値で計算）。</p>
   <button type="button" id="threset" class="thrst"${dirty ? "" : " disabled"}>基準値・期間を初期値に戻す</button></div>${pushBox()}</div>`;
 }
-function applyTH(o, use) {
+function applyTH(o, use, remote) {
   T16.setTH(o); if (use) T16.setOff(use); S.bt = {};
   for (const c of Object.keys(S.res)) analyze(c);
-  render(); drawRules();
+  render(); if (!remote || !document.activeElement || !document.activeElement.matches("input.thi")) drawRules();
+  if (!remote && window.T16Cloud) window.T16Cloud.saveCfg(window.T16GetCfg()).catch(x => console.warn("cloud cfg", x));
 }
+// 基準値・期間・指標のオンオフ（アカウント同期用）。基準値は初期値から変えたものだけ
+window.T16GetCfg = () => { const th = T16.getTH(), d = {}; for (const k in T16.DEF) if (th[k] !== T16.DEF[k]) d[k] = th[k]; return { th: d, off: T16.getOff().sort((a, b) => a - b) }; };
+window.T16SetCfg = c => applyTH(c.th || {}, c.off || [], true);
 function drawRules() { const b = document.getElementById("dlgb"); if (b && !document.getElementById("dlg").hidden) { b.innerHTML = rulesBox(); mixAll(); } }
 function mixAll() { const c = document.querySelector("input[data-useall][data-mixed]"); if (c) c.indeterminate = true; }
 function openRules(on) {
@@ -2313,6 +2317,8 @@ paint();
   const clean = a => (Array.isArray(a) ? a : []).filter(i => i && typeof i.code === "string" && i.code).slice(0, 300).map(i => ({ code: i.code, name: String(i.name || "").slice(0, 60), added: String(i.added || "") }));
   const toItems = a => { const ids = {}; for (const i of window.T16GetItems()) if (i.code) ids[i.code] = i.id; return a.map(i => ({ id: ids[i.code] || i.code, q: i.code, code: i.code, name: i.name, added: i.added })); };
   const key = a => clean(a).map(i => i.code).join(",");
+  const cfgOf = d => ({ th: d.th && typeof d.th === "object" ? d.th : {}, off: Array.isArray(d.off) ? d.off.filter(i => Number.isInteger(i)).sort((a, b) => a - b) : [] });
+  const ckey = c => { const t = c.th || {}; return JSON.stringify([Object.keys(t).sort().map(k => [k, +t[k]]), c.off || []]); };
   window.T16OnUser = async u => {
     if (wun) { wun(); wun = null; }
     wuid = u ? u.uid : null;
@@ -2322,8 +2328,12 @@ paint();
     try {
       const d = await fs.getDoc(ref), local = clean(window.T16GetItems());
       let first = true; try { first = localStorage.getItem(WK) !== u.uid; } catch (e) {}
-      if (!d.exists()) await fs.setDoc(ref, { items: local, ts: fs.serverTimestamp() });
+      if (!d.exists()) await fs.setDoc(ref, { items: local, ...window.T16GetCfg(), ts: fs.serverTimestamp() });
       else {
+        // 設定はアカウントに保存があればそれを使う。なければこの端末の設定を保存する
+        const dd = d.data();
+        if (dd.th || dd.off) { const c = cfgOf(dd); if (ckey(c) !== ckey(window.T16GetCfg())) window.T16SetCfg(c); }
+        else await fs.setDoc(ref, { ...window.T16GetCfg(), ts: fs.serverTimestamp() }, { merge: true });
         const c = clean(d.data().items);
         // この端末で初めてログインしたときは、端末の銘柄をアカウントの一覧に足す（消さない）
         const have = new Set(c.map(i => i.code)), m = first ? [...c, ...local.filter(i => !have.has(i.code))].slice(0, 300) : c;
@@ -2332,11 +2342,16 @@ paint();
       }
       try { localStorage.setItem(WK, u.uid); } catch (e) {}
       if (wuid !== u.uid) return;
-      wun = fs.onSnapshot(ref, s => { if (!s.exists() || s.metadata.hasPendingWrites) return; const c = clean(s.data().items); if (key(c) !== key(window.T16GetItems())) window.T16SetItems(toItems(c)); }, x => console.warn("watch", x));
+      wun = fs.onSnapshot(ref, s => {
+        if (!s.exists() || s.metadata.hasPendingWrites) return; const dd = s.data(), c = clean(dd.items);
+        if (key(c) !== key(window.T16GetItems())) window.T16SetItems(toItems(c));
+        if (dd.th || dd.off) { const g = cfgOf(dd); if (ckey(g) !== ckey(window.T16GetCfg())) window.T16SetCfg(g); }
+      }, x => console.warn("watch", x));
     } catch (x) { console.warn("watch sync", x); }
   };
   window.T16Cloud = {
-    async save(items) { if (!wuid || !fb) return; const { fs, D } = fb; await fs.setDoc(fs.doc(D, "watch", wuid), { items: clean(items), ts: fs.serverTimestamp() }); }
+    async save(items) { if (!wuid || !fb) return; const { fs, D } = fb; await fs.setDoc(fs.doc(D, "watch", wuid), { items: clean(items), ts: fs.serverTimestamp() }, { merge: true }); },
+    async saveCfg(c) { if (!wuid || !fb) return; const { fs, D } = fb; await fs.setDoc(fs.doc(D, "watch", wuid), { th: c.th, off: c.off, ts: fs.serverTimestamp() }, { mergeFields: ["th", "off", "ts"] }); }
   };
   window.T16Acct = {
     user: () => { const u = fb && fb.A.currentUser; return u ? { email: u.email, name: u.displayName } : null; },
