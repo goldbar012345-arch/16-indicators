@@ -1304,7 +1304,7 @@ function acctBox() {
   const body = u
     ? `<p class="note">${esc(u.email || u.name || "Googleアカウント")} でログイン中です。登録銘柄と設定（基準値・期間・指標）はアカウントに保存され、ほかの端末でログインしても同じになります。</p><button type="button" id="acctout" class="thrst">ログアウト</button>`
     : `<p class="note">Googleでログインすると、登録銘柄と設定（基準値・期間・指標）がアカウントに保存され、ほかの端末でも同じになります。今この端末に登録している銘柄も引き継がれます。</p><button type="button" id="acctin" class="pushbtn">Googleでログイン</button>`;
-  return body + (S.acctMsg ? `<p class="note pmsg">${esc(S.acctMsg)}</p>` : "");
+  return body + (S.acctMsg ? `<p class="note pmsg">${esc(S.acctMsg)}</p>` : "") + `<p class="note"><a href="privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a></p>`;
 }
 window.T16AcctChanged = () => drawRules();
 document.addEventListener("click", async e => {
