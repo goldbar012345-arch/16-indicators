@@ -313,6 +313,11 @@ html[lang=en] .sig{width:4.4em}
 .qw input{flex:1;padding-right:44px!important}
 .add .qx{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:0;background:#5a5e66;color:#fff;font-size:16px;line-height:28px;padding:0;cursor:pointer}
 .qx[hidden]{display:none}
+/* 市場ボタンは検索欄の右端に入れて一体化 */
+.qw input{padding-right:88px!important}
+.add .qw .qmkb{position:absolute;right:1px;top:1px;bottom:1px;height:auto;width:46px;border:0;border-left:1px solid var(--line);border-radius:0 13px 13px 0;background:transparent}
+.add .qw .qmkb.on{color:#3ecfb2;border-left-color:var(--line)}
+.add .qw .qx{right:56px}
 
 /* ===== 星空テーマ ===== */
 :root{--bg:#060914;--card:rgba(16,22,42,.82);--line:#26304d;--mute:#9ba6bf;--ntbg:#1a2138;--nt:#465070}
@@ -1106,7 +1111,7 @@ document.addEventListener("click", async e => {
 function listView() {
   const items = [...S.items];
   if (S.sort === "score") items.sort((a, b) => ((S.res[b.code] || {}).ov?.sc ?? -99) - ((S.res[a.code] || {}).ov?.sc ?? -99));
-  const form = `<form class="add" id="addf"><span class="qw"><input id="q" placeholder="銘柄名・コード" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button type="button" id="qx" class="qx" aria-label="入力を消す" hidden>×</button></span><button type="button" id="qmkb" class="qmkb${qmkAll() ? "" : " on"}" aria-label="検索対象市場" title="検索対象市場"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button><button>追加</button></form>`;
+  const form = `<form class="add" id="addf"><span class="qw"><input id="q" placeholder="銘柄名・コード" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button type="button" id="qx" class="qx" aria-label="入力を消す" hidden>×</button><button type="button" id="qmkb" class="qmkb${qmkAll() ? "" : " on"}" aria-label="検索対象市場" title="検索対象市場"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button></span><button>追加</button></form>`;
   const formW = `<div class="addw">${form}<div class="sug" id="sug">${sugHTML()}</div>${S.qmkOpen ? qmkPanel() : ""}</div>`;
   if (!S.loaded) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>読み込み中…</h2></div>`;
   if (!items.length) return formW + `<div class="bar"><a class="scrb" href="#screen">条件検索</a><span></span></div><div class="msg" id="msg"></div><div class="empty"><h2>まず銘柄を追加しよう</h2>
