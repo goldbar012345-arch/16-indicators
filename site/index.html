@@ -305,6 +305,9 @@ html[lang=en] .sig{width:4.4em}
 .upd{font-size:12px}
 /* 検索欄の×ボタン */
 .qw{position:relative;flex:1;display:flex}
+.add .qmkb{width:48px;padding:0;flex:none;display:grid;place-items:center;background:var(--card);color:var(--mute);border:1px solid var(--line)}.add .qmkb.on{color:#3ecfb2;border-color:#3ecfb2}
+.addw{position:relative}.qmkp{position:absolute;right:0;top:calc(100% - 2px);z-index:6;width:230px;background:#10162a;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);overflow:hidden}
+.qmkh{padding:10px 14px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}.qmki{display:flex;width:100%;align-items:center;justify-content:space-between;padding:12px 14px;border:0;border-bottom:1px solid rgba(255,255,255,.06);background:none;color:var(--ink);font-size:15px;cursor:pointer;text-align:left}.qmki i{font-style:normal;color:#3ecfb2;font-weight:700}
 .qw input{flex:1;padding-right:44px!important}
 .add .qx{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:0;background:#5a5e66;color:#fff;font-size:16px;line-height:28px;padding:0;cursor:pointer}
 .qx[hidden]{display:none}
@@ -853,11 +856,26 @@ const ALIAS = { "7267": ["ホンダ", "Honda"], "9201": ["JAL", "日航"], "9202
   "5801": ["古河電工"], "5802": ["住友電工"], "4063": ["信越化学"], "4502": ["武田"], "7011": ["三菱重工"], "7012": ["川重", "川崎重工"], "6146": ["ディスコ"], "6857": ["アドテスト"] };
 // 略称を拾う：先頭の字が同じで、入力した字が名前の中に順番どおり全部出てくる（例：古河電工 → 古河電気工業）
 const subseq = (q, n) => { if (q.length < 2 || q[0] !== n[0]) return false; let i = 0; for (const ch of n) { if (ch === q[i] && ++i === q.length) return true; } return false; };
+// 検索窓で探す市場（チェックを外した市場は候補に出さない）
+const QMK = [["P", "プライム"], ["S", "スタンダード"], ["G", "グロース"], ["T", "TOKYO PRO"], ["E", "ETF・ETN"], ["R", "REIT・インフラ"]];
+S.qmk = (() => { try { const a = JSON.parse(localStorage.getItem("t16qmk") || "null"); return new Set(Array.isArray(a) && a.length ? a : QMK.map(x => x[0])); } catch (e) { return new Set(QMK.map(x => x[0])); } })();
+const qmkAll = () => S.qmk.size >= QMK.length;
+function qmkPanel() {
+  return `<div class="qmkp" id="qmkp"><div class="qmkh">検索対象市場</div>${QMK.map(([k, l]) => `<button type="button" class="qmki" data-qmk="${k}"><span>${l}</span><i>${S.qmk.has(k) ? "✓" : ""}</i></button>`).join("")}</div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#qmkb"), it = e.target.closest("[data-qmk]");
+  if (it) { const k = it.dataset.qmk; if (S.qmk.has(k)) { if (S.qmk.size > 1) S.qmk.delete(k); } else S.qmk.add(k); try { localStorage.setItem("t16qmk", JSON.stringify([...S.qmk])); } catch (x) {} const p = $("#qmkp"); if (p) p.outerHTML = qmkPanel(); const lb = $("#qmkb"); if (lb) lb.classList.toggle("on", !qmkAll()); updSug(); return; }
+  if (b) { S.qmkOpen = !S.qmkOpen; const p = $("#qmkp"); if (S.qmkOpen && !p) b.closest(".addw").insertAdjacentHTML("beforeend", qmkPanel()); else if (!S.qmkOpen && p) p.remove(); return; }
+  if (S.qmkOpen && !e.target.closest("#qmkp")) { S.qmkOpen = false; const p = $("#qmkp"); if (p) p.remove(); }
+});
 function sugs(q) {
   q = nz(q); if (!q || !S.list) return [];
   const qk = kn(q), kana = /^[ぁ-んー]+$/.test(qk);
   const a = [], b = [], c = [], d = [];
+  const mf = !qmkAll();
   for (const x of S.list) {
+    if (mf && !S.qmk.has(x[2])) continue;
     const n = x.n || (x.n = nz(x[1]));
     const al = x.al || (x.al = (ALIAS[x[0]] || []).map(nz));
     if (x[0].toLowerCase().startsWith(q)) a.push(x);
@@ -1088,8 +1106,8 @@ document.addEventListener("click", async e => {
 function listView() {
   const items = [...S.items];
   if (S.sort === "score") items.sort((a, b) => ((S.res[b.code] || {}).ov?.sc ?? -99) - ((S.res[a.code] || {}).ov?.sc ?? -99));
-  const form = `<form class="add" id="addf"><span class="qw"><input id="q" placeholder="銘柄名 or 銘柄コード" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button type="button" id="qx" class="qx" aria-label="入力を消す" hidden>×</button></span><button>追加</button></form>`;
-  const formW = `<div class="addw">${form}<div class="sug" id="sug">${sugHTML()}</div></div>`;
+  const form = `<form class="add" id="addf"><span class="qw"><input id="q" placeholder="銘柄名・コード" aria-label="追加する銘柄" autocomplete="off" enterkeyhint="done"><button type="button" id="qx" class="qx" aria-label="入力を消す" hidden>×</button></span><button type="button" id="qmkb" class="qmkb${qmkAll() ? "" : " on"}" aria-label="検索対象市場" title="検索対象市場"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button><button>追加</button></form>`;
+  const formW = `<div class="addw">${form}<div class="sug" id="sug">${sugHTML()}</div>${S.qmkOpen ? qmkPanel() : ""}</div>`;
   if (!S.loaded) return formW + `<div class="msg" id="msg"></div><div class="empty"><h2>読み込み中…</h2></div>`;
   if (!items.length) return formW + `<div class="bar"><a class="scrb" href="#screen">条件検索</a><span></span></div><div class="msg" id="msg"></div><div class="empty"><h2>まず銘柄を追加しよう</h2>
     <div>登録した銘柄ごとに、19のテクニカル指標を「買い・売り・中立」で判定して、ランプで並べるで。</div>
