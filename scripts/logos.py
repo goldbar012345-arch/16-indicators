@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build site/logo/<code>.png from each company's website favicon.
-Company websites come from Wikidata (Tokyo Stock Exchange ticker -> official website).
+Company websites come from Wikidata (TSE / NYSE / NASDAQ ticker -> official website), then Yahoo company profiles.
 Codes without a logo get an initial-letter circle on the page."""
 import json, os, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -8,7 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "site", "logo")
 UA = {"User-Agent": "t16-logo-builder/1.0 (GitHub Actions)"}
-Q = """SELECT ?t ?w WHERE { ?c p:P414 ?s . ?s ps:P414 wd:Q217475 ; pq:P249 ?t . ?c wdt:P856 ?w . }"""
+# 東証・NYSE・NASDAQ のティッカー -> 公式サイト（日本のコードは数字始まりなので米国のティッカーと重ならない）
+Q = """SELECT ?t ?w WHERE { VALUES ?ex { wd:Q217475 wd:Q13677 wd:Q82059 } ?c p:P414 ?s . ?s ps:P414 ?ex ; pq:P249 ?t . ?c wdt:P856 ?w . }"""
 
 
 def get(url, timeout=30):
@@ -123,7 +124,7 @@ def main():
         json.dump(ok, f, separators=(",", ":"), sort_keys=True)
     import collections
     print("logos saved:", len(ok), "failed:", collections.Counter(v.split(" ")[0] + " " + v.split(" ")[1] if v.startswith("HTTP") else v[:30] for c, v in errs.items() if c not in ok).most_common(5))
-    for c in ("8058", "8001", "8031", "7203", "9104"):
+    for c in ("8058", "8001", "8031", "7203", "9104", "AAPL", "NVDA", "1449", "1771"):
         print("  result", c, ok.get(c), errs.get(c))
 
 
