@@ -299,7 +299,7 @@ html[lang=en] .sig{width:4.4em}
 .qx[hidden]{display:none}
 
 /* ===== 星空テーマ ===== */
-:root{--bg:#060914;--card:#10162b;--line:#26304d;--mute:#9ba6bf;--ntbg:#1a2138;--nt:#465070}
+:root{--bg:#060914;--card:rgba(16,22,42,.82);--line:#26304d;--mute:#9ba6bf;--ntbg:#1a2138;--nt:#465070}
 html{background:#060914}
 body{background:transparent}
 #sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
@@ -313,6 +313,7 @@ body{background:transparent}
 .rows{background:transparent}
 .ptabs,.gh{background:rgba(6,9,20,.92)}
 .rows .sw.drag .card{background:#1c2546}
+.swdel{width:0;padding:0;overflow:hidden;white-space:nowrap;transition:width .15s}.sw.open .swdel{width:88px}
 .ivb{background:#2a3456}.ivg button{background:#151c33}
 .bh i{background:#28304d}
 .top{border-bottom-color:rgba(220,228,245,.85)}
@@ -1392,10 +1393,10 @@ document.addEventListener("pointermove", ev => {
   if (!LP.el) return;
   const dx = ev.clientX - LP.x0, dy = ev.clientY - LP.y0;
   if (!LP.on) {
-    if (SW.on) { SW.x = Math.min(0, Math.max(-130, SW.base + dx)); SW.card.style.transform = `translateX(${SW.x}px)`; ev.preventDefault(); return; }
+    if (SW.on) { SW.x = Math.min(0, Math.max(-130, SW.base + dx)); SW.card.style.transform = `translateX(${SW.x}px)`; SW.del.style.width = -SW.x + "px"; ev.preventDefault(); return; }
     if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      clearTimeout(LP.t); SW.on = true; S.dragging = true; SW.wrap = LP.el; SW.card = LP.el.querySelector(".card");
-      SW.base = SW.x = LP.el.classList.contains("open") ? -88 : 0; SW.card.style.transition = "none"; return;
+      clearTimeout(LP.t); SW.on = true; S.dragging = true; SW.wrap = LP.el; SW.card = LP.el.querySelector(".card"); SW.del = LP.el.querySelector(".swdel");
+      SW.base = SW.x = LP.el.classList.contains("open") ? -88 : 0; SW.card.style.transition = "none"; SW.del.style.transition = "none"; return;
     }
     if (Math.hypot(dx, dy) > 8) lpReset(); return;
   }
@@ -1416,7 +1417,7 @@ const SW = { on: false };
 async function lpEnd() {
   if (SW.on) {
     const open = SW.x < -44, k = SW.wrap.dataset.k;
-    SW.card.style.transition = ""; SW.card.style.transform = "";
+    SW.card.style.transition = ""; SW.card.style.transform = ""; SW.del.style.transition = ""; SW.del.style.width = "";
     document.querySelectorAll(".sw.open").forEach(e => { if (e !== SW.wrap) e.classList.remove("open"); });
     SW.wrap.classList.toggle("open", open); S.openK = open ? k : null;
     SW.on = false; lpReset(); S.dragging = false; LP.just = true; setTimeout(() => { LP.just = false; }, 400);
